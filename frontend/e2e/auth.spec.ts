@@ -92,14 +92,26 @@ test.describe('Authentication Flow', () => {
     // Wait a bit to respect rate limiter
     await page.waitForTimeout(2000);
     
-    // Now sign in
+    let releaseProfile = () => {};
+    const profileGate = new Promise<void>(resolve => {
+      releaseProfile = resolve;
+    });
+    await page.route('**/api/v1/users', async route => {
+      await profileGate;
+      await route.continue();
+    }, { times: 1 });
+
     await page.getByLabel(/email/i).fill(uniqueEmail);
     await page.getByLabel(/^password$/i).fill('TestPassword123!');
-    await page.getByRole('button', { name: /sign in/i }).click();
-    
-    // Verify we're back on home page
-    await page.waitForURL('**/', { timeout: 10000 });
-    await expect(page).toHaveURL(/\/$/);  });
+    try {
+      const profileRequest = page.waitForRequest(request => new URL(request.url()).pathname === '/api/v1/users');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await profileRequest;
+      await expect(page).toHaveURL(/\/$/);
+    } finally {
+      releaseProfile();
+    }
+  });
 
   test('should show error for invalid credentials', async ({ page }) => {
     await page.goto('/signin');

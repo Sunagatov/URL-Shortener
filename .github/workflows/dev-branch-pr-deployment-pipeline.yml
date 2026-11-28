@@ -67,6 +67,8 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+        env:
+          VITE_BACKEND_REST_API_URL: http://localhost:8080
 
 # Production releases are approved and run through Vault's remote_release.py.
 # This workflow tests source; it does not deploy to the retired EC2 host.

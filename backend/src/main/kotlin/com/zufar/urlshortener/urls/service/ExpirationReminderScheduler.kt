@@ -2,6 +2,7 @@ package com.zufar.urlshortener.urls.service
 
 import com.zufar.urlshortener.urls.entity.UrlMapping
 import org.slf4j.LoggerFactory
+import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.data.mongodb.core.FindAndModifyOptions
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.temporal.ChronoUnit
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 
 @Service
 class ExpirationReminderScheduler(
@@ -28,13 +30,25 @@ class ExpirationReminderScheduler(
     @Value("\${app.auth.email-verification.mail.from:noreply@shorty.local}") private val from: String,
     @Value("\${app.urls.expiration-reminders.enabled:false}") private val enabled: Boolean,
     @Value("\${app.urls.expiration-reminders.daily-limit:100}") private val dailyLimit: Long,
-    @Value("\${app.urls.expiration-reminders.account-daily-limit:5}") private val accountDailyLimit: Long
+    @Value("\${app.urls.expiration-reminders.account-daily-limit:5}") private val accountDailyLimit: Long,
+    metrics: MeterRegistry
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
+    private val lastScan = AtomicLong()
+    private val delivered = metrics.counter("url.expiration.reminders", "outcome", "delivered")
+    private val failed = metrics.counter("url.expiration.reminders", "outcome", "failed")
+    private val claimFailed = metrics.counter("url.expiration.reminder.claim.failed")
+
+    init {
+        if (enabled) metrics.gauge("url.expiration.reminder.last.scan.seconds", lastScan)
+    }
 
     @Scheduled(fixedDelayString = "\${app.urls.expiration-reminders.poll-interval-ms:60000}")
     fun sendDueReminders() {
-        if (!enabled) return
+        if (enabled && scanDueReminders()) lastScan.set(clock.instant().epochSecond)
+    }
+
+    private fun scanDueReminders(): Boolean {
         repeat(20) {
             val now = clock.instant()
             val lease = UUID.randomUUID().toString()
@@ -56,8 +70,9 @@ class ExpirationReminderScheduler(
                     FindAndModifyOptions.options().returnNew(true), UrlMapping::class.java)
             } catch (ex: Exception) {
                 log.warn("expiration_reminder_claim_failed errorType={}", ex.javaClass.simpleName)
-                return
-            } ?: return
+                claimFailed.increment()
+                return false
+            } ?: return true
             val ownedLease = Query(Criteria.where("_id").`is`(mapping.urlHash)
                 .and("expirationReminderLease").`is`(lease))
             try {
@@ -84,16 +99,19 @@ class ExpirationReminderScheduler(
                     mongo.updateFirst(ownedLease, releaseLease().set("expirationReminderSentAt", clock.instant()),
                         UrlMapping::class.java)
                     log.info("expiration_reminder_sent urlHash={}", mapping.urlHash)
+                    delivered.increment()
                 }
             } catch (ex: Exception) {
                 // Never log addresses, destinations, SMTP exception text or configuration.
                 log.warn("expiration_reminder_failed urlHash={} errorType={}", mapping.urlHash, ex.javaClass.simpleName)
+                failed.increment()
                 try {
                     mongo.updateFirst(ownedLease, releaseLease()
                         .set("expirationReminderNextAttemptAt", clock.instant().plusSeconds(300)), UrlMapping::class.java)
                 } catch (_: Exception) { /* The lease expires without resetting the persisted attempt counter. */ }
             }
         }
+        return true
     }
 
     private fun releaseLease() = Update().unset("expirationReminderLease").unset("expirationReminderLeaseUntil")

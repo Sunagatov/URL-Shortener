@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonProperty
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.MediaType
+import org.springframework.http.HttpStatus
+import com.zufar.urlshortener.shared.exception.ApplicationException
 import org.springframework.http.client.SimpleClientHttpRequestFactory
 import org.springframework.stereotype.Component
 import org.springframework.util.LinkedMultiValueMap
@@ -64,8 +66,10 @@ class TurnstileVerifier internal constructor(
         } catch (ex: TurnstileVerificationException) {
             throw ex
         } catch (ex: Exception) {
-            log.error("turnstile_service_error message={}", ex.message)
-            throw TurnstileVerificationException("Turnstile service unavailable")
+            log.error("turnstile_service_error errorType={}", ex.javaClass.simpleName)
+            throw ApplicationException(
+                HttpStatus.SERVICE_UNAVAILABLE, "TURNSTILE_UNAVAILABLE", "Turnstile service unavailable"
+            )
         }
     }
 

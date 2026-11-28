@@ -27,6 +27,7 @@ class TrackUrlVisitService(
             .refillIntervally(properties.eventsPerMinute, Duration.ofMinutes(1)).build()
     ).build()
     private val dropped = meterRegistry.counter("analytics.tracking.dropped")
+    private val writeFailed = meterRegistry.counter("analytics.tracking.write.failed")
 
     override fun track(command: UrlVisitTrackingCommand) {
         if (!budget.tryConsume(1)) {
@@ -38,7 +39,8 @@ class TrackUrlVisitService(
                 try {
                     eventWriter.enrichAndPersist(command)
                 } catch (e: Exception) {
-                    log.error("Failed to track visit for urlHash={}: {}", command.urlHash, e.message, e)
+                    writeFailed.increment()
+                    log.error("analytics_tracking_write_failed errorType={}", e.javaClass.simpleName)
                 }
             }
         } catch (_: RejectedExecutionException) {

@@ -1,11 +1,10 @@
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getUserProfile } from '@/shared/api/profileApi';
 import { signIn } from '@/features/auth/api/authApi';
 import type { AuthTokens } from '@/shared/auth/types';
-import { useAuth } from '@/shared/auth/useAuth';
+import { useCompleteAuth } from '@/features/auth/model/useCompleteAuth';
 import { useApi } from '@/shared/api/useApi';
 import { signInSchema, type SignInFormData } from '@/features/auth/model/authValidation';
 import { routes } from '@/app/routes';
@@ -53,7 +52,7 @@ const SignInPage: React.FC = () => {
   const [rememberMe, setRememberMe] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { login, updateUser } = useAuth();
+  const completeAuth = useCompleteAuth();
   const { execute, loading, error } = useApi<AuthTokens>();
   const turnstile = useTurnstileVerification(features.authTurnstile);
   const destination = getAuthDestination(location.state);
@@ -65,21 +64,6 @@ const SignInPage: React.FC = () => {
     resolver: zodResolver(signInSchema),
   });
   const hasValidationErrors = Object.keys(errors).length > 0;
-  const completeAuth = useCallback(
-    async (tokens: AuthTokens, targetDestination: string) => {
-      login(tokens, null, rememberMe);
-
-      try {
-        const profile = await getUserProfile();
-        updateUser(profile);
-      } catch {
-        // Best-effort profile hydration after authentication.
-      }
-
-      navigate(targetDestination, { replace: true });
-    },
-    [login, navigate, updateUser, rememberMe]
-  );
 
   const onSubmit = async (data: SignInFormData) => {
     if (!turnstile.requireVerified()) {
@@ -112,7 +96,7 @@ const SignInPage: React.FC = () => {
     );
 
     if (result) {
-      await completeAuth(result, destination);
+      await completeAuth(result, destination, rememberMe);
     }
   };
 

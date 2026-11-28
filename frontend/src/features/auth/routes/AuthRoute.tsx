@@ -1,15 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { routes } from '@/app/routes';
+import { getAuthDestination } from '@/features/auth/lib/authRouting';
 import { useAuth } from '@/shared/auth/useAuth';
-
-type AuthLocationState = {
-  from?: {
-    pathname: string;
-    search?: string;
-    hash?: string;
-  };
-};
 
 interface AuthRouteProps {
   access: 'guest' | 'protected';
@@ -18,6 +11,7 @@ interface AuthRouteProps {
 
 export const AuthRoute: React.FC<AuthRouteProps> = ({ access, children }) => {
   const { isAuthenticated } = useAuth();
+  const [openedWhileSignedOut] = useState(!isAuthenticated);
   const location = useLocation();
 
   if (access === 'protected' && !isAuthenticated) {
@@ -25,10 +19,13 @@ export const AuthRoute: React.FC<AuthRouteProps> = ({ access, children }) => {
   }
 
   if (access === 'guest' && isAuthenticated) {
-    const from = (location.state as AuthLocationState | null)?.from;
-    const destination = from
-      ? `${from.pathname}${from.search ?? ''}${from.hash ?? ''}`
-      : routes.dashboard;
+    const verificationDestination = (location.state as { destination?: string } | null)?.destination;
+    const completedAuthDestination =
+      location.pathname === routes.verifyEmail ? verificationDestination ?? routes.dashboard : routes.home;
+    const destination = getAuthDestination(
+      location.state,
+      openedWhileSignedOut ? completedAuthDestination : routes.dashboard
+    );
 
     return <Navigate to={destination} replace />;
   }

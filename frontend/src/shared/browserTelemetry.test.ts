@@ -73,7 +73,7 @@ describe('request observation', () => {
     const report = vi.fn();
     cleanup = observeRequests(report, 'https://monitor/collect');
     expect(await window.fetch('/api/private?token=secret')).toBe(response);
-    expect(report).toHaveBeenCalledWith(503, expect.any(Number));
+    expect(report).toHaveBeenCalledWith(503, expect.any(Number), 'http.other');
     await window.fetch('https://monitor/collect');
     expect(report).toHaveBeenCalledTimes(1);
   });
@@ -102,6 +102,6 @@ describe('request observation', () => {
     xhr.send('private');
     xhr.send('private');
     expect(report).toHaveBeenCalledTimes(2);
-    expect(report).toHaveBeenLastCalledWith(500, expect.any(Number));
+    expect(report).toHaveBeenLastCalledWith(500, expect.any(Number), 'http.other');
   });
 });

@@ -57,7 +57,8 @@ class ExpirationReminderIntegrationTest {
     private fun scheduler(enabled: Boolean = true, accountLimit: Long = 5) = ExpirationReminderScheduler(
         mongo, policy, MongoUrlQuotaStore(mongo),
         StaticListableBeanFactory(mapOf("sender" to sender)).getBeanProvider(JavaMailSender::class.java),
-        clock, "noreply@example.test", enabled, 100, accountLimit)
+        clock, "noreply@example.test", enabled, 100, accountLimit,
+        io.micrometer.core.instrument.simple.SimpleMeterRegistry())
 
     private fun mapping(id: String = "test-link") = UrlMapping(
         urlHash = id, shortUrl = "https://short.example.test/$id", originalUrl = "https://example.com",

@@ -7,12 +7,23 @@ import org.springframework.stereotype.Service
 import io.micrometer.core.instrument.MeterRegistry
 import java.time.Instant
 
+private val quotaScopes = listOf("global", "destination", "creator")
+private val quotaOutcomes = listOf("allowed", "blocked", "unavailable")
+
 @Service
 class UrlCreationQuotaService(
     private val store: MongoUrlQuotaStore,
     private val properties: UrlProtectionProperties,
     private val registry: MeterRegistry
 ) {
+    init {
+        for (scope in quotaScopes) {
+            for (outcome in quotaOutcomes) {
+                registry.counter("url.quota.decisions", "scope", scope, "outcome", outcome)
+            }
+        }
+    }
+
     fun reserveCreation(creatorKey: String, userId: String?, host: String?, now: Instant) {
         val limit = if (userId == null) properties.anonymousDailyQuota else properties.authenticatedDailyQuota
         reserve("creator:${PrivacyHasher.sha256(creatorKey)}", limit, now, "URL_DAILY_QUOTA_EXCEEDED")

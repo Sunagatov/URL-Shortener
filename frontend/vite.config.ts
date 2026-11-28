@@ -108,7 +108,7 @@ export default defineConfig(({ mode }) => ({
             return 'icons-vendor';
           }
 
-          return 'vendor';
+          return undefined;
         },
       },
     },

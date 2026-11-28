@@ -36,9 +36,13 @@ object ApplicationRoutes {
     private val publicRedirectPathRegex = Regex(UrlHashFormat.SECURITY_REGEX)
     private val publicRedirectMatcher = RequestMatcher { request ->
         val path = request.servletPath.ifEmpty { request.requestURI.removePrefix(request.contextPath) }
-        request.method == HttpMethod.GET.name() && publicRedirectPathRegex.matches(path)
+        (request.method == HttpMethod.GET.name() || request.method == HttpMethod.HEAD.name()) &&
+            publicRedirectPathRegex.matches(path)
     }
-    private val healthMatcher = withDefaults().matcher(HEALTH_BASE_PATH)
+    private val healthMatcher = OrRequestMatcher(
+        withDefaults().matcher(HEALTH_BASE_PATH),
+        withDefaults().matcher("$HEALTH_BASE_PATH/readiness")
+    )
     private val authMatcher = OrRequestMatcher(
         withDefaults().matcher(AUTH_BASE_PATH),
         withDefaults().matcher("$AUTH_BASE_PATH/**"),

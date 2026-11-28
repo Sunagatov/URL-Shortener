@@ -2,6 +2,7 @@ import { useState, type RefObject } from 'react';
 import { Turnstile, type TurnstileInstance } from '@marsidev/react-turnstile';
 import { turnstileSiteKey } from '@/shared/config/features';
 import { useTheme } from '@/shared/theme/ThemeProvider';
+import { logger } from '@/shared/lib/logger';
 
 type TurnstileSize = 'normal' | 'compact' | 'flexible';
 type TurnstileAppearance = 'always' | 'execute' | 'interaction-only';
@@ -29,7 +30,11 @@ export function TurnstileWidget({
   const [error, setError] = useState('');
   const [scriptFailed, setScriptFailed] = useState(false);
 
-  const handleFailure = () => {
+  const reportFailure = (reason: 'challenge' | 'timeout' | 'unsupported' | 'script_load') =>
+    logger.warn('frontend.auth.challenge_failed', { action, reason });
+
+  const handleFailure = (reason: 'challenge' | 'timeout') => {
+    reportFailure(reason);
     onClear();
     setError('Security check failed. Check your connection and try again.');
   };
@@ -50,14 +55,16 @@ export function TurnstileWidget({
           onVerify(token);
         }}
         onExpire={onClear}
-        onError={handleFailure}
-        onTimeout={handleFailure}
+        onError={() => handleFailure('challenge')}
+        onTimeout={() => handleFailure('timeout')}
         onUnsupported={() => {
+          reportFailure('unsupported');
           onClear();
           setError('Your browser could not run the security check. Try an updated browser.');
         }}
         scriptOptions={{
           onError: () => {
+            reportFailure('script_load');
             onClear();
             setScriptFailed(true);
             setError('Security check could not load. Check your connection or content blocker.');

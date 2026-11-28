@@ -11,6 +11,7 @@ import com.zufar.urlshortener.shared.http.ClientIpResolver
 import com.zufar.urlshortener.shared.http.ErrorResponseWriter
 import com.zufar.urlshortener.shared.logging.LogSanitizer
 import com.zufar.urlshortener.shared.web.ApplicationRoutes
+import com.zufar.urlshortener.shared.web.RateLimitedRoute
 import io.github.bucket4j.Bucket
 import io.github.bucket4j.ConsumptionProbe
 import io.micrometer.core.instrument.Counter
@@ -44,6 +45,13 @@ class RateLimitFilter(
 
     private val log = LoggerFactory.getLogger(RateLimitFilter::class.java)
     private val counters = ConcurrentHashMap<String, Counter>()
+
+    init {
+        RateLimitedRoute.entries.mapNotNull(rateLimitConfig::policyFor).forEach { policy ->
+            counterFor(policy, RATE_LIMIT_OUTCOME_ALLOWED)
+            counterFor(policy, RATE_LIMIT_OUTCOME_BLOCKED)
+        }
+    }
 
     override fun shouldNotFilter(request: HttpServletRequest): Boolean {
         if (!rateLimitConfig.isEnabled()) {
@@ -138,15 +146,18 @@ class RateLimitFilter(
         )
     }
 
-    private fun incrementCounter(policy: RateLimitPolicy, outcome: String) {
+    private fun incrementCounter(policy: RateLimitPolicy, outcome: String) =
+        counterFor(policy, outcome).increment()
+
+    private fun counterFor(policy: RateLimitPolicy, outcome: String): Counter {
         val key = "${policy.name}:$outcome"
-        counters.computeIfAbsent(key) {
+        return counters.computeIfAbsent(key) {
             Counter.builder("rate_limit_requests_total")
                 .description("Rate limit decision count")
                 .tag("policy", policy.name)
                 .tag("outcome", outcome)
                 .register(meterRegistry)
-        }.increment()
+        }
     }
 
     private fun toRetryAfterSeconds(probe: ConsumptionProbe): Long {

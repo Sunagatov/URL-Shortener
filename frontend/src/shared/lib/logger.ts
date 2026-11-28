@@ -1,3 +1,5 @@
+import { isAxiosError } from 'axios';
+
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 export type LogContext = Record<string, unknown>;
 
@@ -50,12 +52,18 @@ function serializeContext(context?: LogContext) {
 
   try {
     return JSON.parse(
-      JSON.stringify(context, (_key, value: unknown) => {
-        if (value instanceof Error) {
+      JSON.stringify(context, function (this: LogContext, key, value: unknown) {
+        // Axios calls toJSON before the replacer runs. Check the original error.
+        const original = this[key];
+        if (isAxiosError(original)) {
+          return { name: 'AxiosError', status: original.response?.status ?? original.status };
+        }
+
+        if (original instanceof Error) {
           return {
-            message: value.message,
-            name: value.name,
-            stack: value.stack,
+            message: original.message,
+            name: original.name,
+            stack: original.stack,
           };
         }
 

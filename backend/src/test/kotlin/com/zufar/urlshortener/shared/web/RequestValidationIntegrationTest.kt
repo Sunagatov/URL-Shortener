@@ -6,6 +6,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -16,6 +17,13 @@ class RequestValidationIntegrationTest {
 
     @Autowired
     private lateinit var mockMvc: MockMvc
+
+    @Test
+    fun `missing documentation returns a structured 404 instead of 500`() {
+        mockMvc.perform(get("/api/v1/docs/missing-page").servletPath("/api/v1/docs/missing-page"))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"))
+    }
 
     @Test
     fun `Google login requires a valid PKCE verifier before exchanging any code`() {

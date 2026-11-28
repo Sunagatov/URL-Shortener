@@ -53,7 +53,7 @@ class UrlRedirectController(
             return safetyInterstitial(urlHash, urlMapping.originalUrl, isQrScan)
         }
 
-        urlVisitTracker.track(
+        if (request.method != "HEAD") urlVisitTracker.track(
             UrlVisitTrackingCommand(
                 urlHash = urlHash,
                 userId = urlMapping.userId,

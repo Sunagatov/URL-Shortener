@@ -15,8 +15,8 @@ private const val MAX_CONTEXT_JSON_LENGTH = 8000
 private const val REDACTED_VALUE = "[REDACTED]"
 private const val TOO_LARGE_CONTEXT_JSON = """{"truncated":true,"reason":"context_too_large"}"""
 private val CONTROL_CHARACTERS = Regex("[\\r\\n\\t]+")
-private val SENSITIVE_JSON_FIELD_PATTERN = Regex(
-    """"[^"]*(?:authorization|cookie|password|secret|token|api[-_]?key|access[-_]?key|refresh[-_]?token)[^"]*"\s*:\s*"((?:\\.|[^"\\])*)"""",
+private val SENSITIVE_CONTEXT_FIELD_PATTERN = Regex(
+    "authorization|cookie|password|secret|token|api[-_]?key|access[-_]?key",
     RegexOption.IGNORE_CASE
 )
 private const val INVALID_FRONTEND_LOG_REQUEST_CODE = "INVALID_FRONTEND_LOG_REQUEST"
@@ -65,15 +65,27 @@ class FrontendLogIngestionService(
             return null
         }
 
-        val serialized = objectMapper.writeValueAsString(context)
-        if (serialized.length > MAX_CONTEXT_JSON_LENGTH) {
-            return TOO_LARGE_CONTEXT_JSON
-        }
-
-        return SENSITIVE_JSON_FIELD_PATTERN.replace(serialized) { match ->
-            match.value.replace(match.groupValues[1], REDACTED_VALUE)
-        }
+        val serialized = objectMapper.writeValueAsString(sanitizeContextValue(context))
+        return if (serialized.length > MAX_CONTEXT_JSON_LENGTH) TOO_LARGE_CONTEXT_JSON else serialized
     }
+
+    // Older browsers can still send Axios's serialized request configuration.
+    private fun sanitizeContextValue(value: Any?): Any? =
+        when (value) {
+            is Map<*, *> -> if (value["name"] == "AxiosError") {
+                mapOf("name" to "AxiosError", "status" to (value["status"] as? Number))
+            } else {
+                value.mapValues { (key, field) ->
+                    if (key is String && SENSITIVE_CONTEXT_FIELD_PATTERN.containsMatchIn(key)) {
+                        REDACTED_VALUE
+                    } else {
+                        sanitizeContextValue(field)
+                    }
+                }
+            }
+            is List<*> -> value.map(::sanitizeContextValue)
+            else -> value
+        }
 
     private fun sanitizeText(value: String, maxLength: Int): String =
         CONTROL_CHARACTERS.replace(value, " ").trim().take(maxLength)

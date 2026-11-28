@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
 import org.springframework.mock.web.MockHttpServletRequest
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class FrontendLogIngestionServiceTest {
@@ -41,9 +42,17 @@ class FrontendLogIngestionServiceTest {
                 timestamp = "2026-04-30T13:00:00Z",
                 context = mapOf(
                     "accessToken" to "secret-token",
+                    "emptyToken" to "",
                     "nested" to mapOf(
                         "password" to "super-secret",
                         "safe" to "kept"
+                    ),
+                    "errors" to listOf(
+                        mapOf(
+                            "name" to "AxiosError",
+                            "status" to 401,
+                            "config" to mapOf("data" to """{"refreshToken":"fixture-value"}""")
+                        )
                     )
                 )
             ),
@@ -58,7 +67,10 @@ class FrontendLogIngestionServiceTest {
         assertTrue(event.formattedMessage.contains("clientLevel=error"))
         assertTrue(event.formattedMessage.contains("sessionId=session-123"))
         assertTrue(event.formattedMessage.contains("\"accessToken\":\"[REDACTED]\""))
+        assertTrue(event.formattedMessage.contains("\"emptyToken\":\"[REDACTED]\""))
         assertTrue(event.formattedMessage.contains("\"password\":\"[REDACTED]\""))
         assertTrue(event.formattedMessage.contains("\"safe\":\"kept\""))
+        assertTrue(event.formattedMessage.contains("\"name\":\"AxiosError\",\"status\":401"))
+        assertFalse(event.formattedMessage.contains("fixture-value"))
     }
 }

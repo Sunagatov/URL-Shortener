@@ -1,4 +1,6 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AccountPageLoadingState } from '@/app/layout/AccountPageLayout';
 import { MainLayout } from '@/app/layout/MainLayout';
 import { routes } from '@/app/routes';
 import { AuthRoute } from '@/features/auth/routes/AuthRoute';
@@ -15,8 +17,9 @@ import UrlShortenerPage from '@/features/urls/routes/UrlShortenerPage';
 import AbuseReportPage from '@/features/urls/routes/AbuseReportPage';
 import NotFoundPage from '@/features/urls/routes/NotFoundPage';
 import UserUrlMappingsPage from '@/features/urls/routes/UserUrlMappingsPage';
-import UrlMappingDetailsPage from '@/app/routes/UrlMappingDetailsPage';
-import AccountAnalyticsPage from '@/features/analytics/routes/AccountAnalyticsPage';
+
+const UrlMappingDetailsPage = lazy(() => import('@/app/routes/UrlMappingDetailsPage'));
+const AccountAnalyticsPage = lazy(() => import('@/features/analytics/routes/AccountAnalyticsPage'));
 
 const guestRoutes = [
   { path: routes.signIn, element: <SignInPage /> },
@@ -26,11 +29,25 @@ const guestRoutes = [
 
 const protectedRoutes = [
   { path: routes.dashboard, element: <DashboardPage /> },
-  { path: routes.analytics, element: <AccountAnalyticsPage /> },
+  {
+    path: routes.analytics,
+    element: (
+      <Suspense fallback={<AccountPageLoadingState message="Loading analytics…" />}>
+        <AccountAnalyticsPage />
+      </Suspense>
+    ),
+  },
   { path: routes.profile, element: <UserAccountPage /> },
   { path: routes.security, element: <SecurityPage /> },
   { path: routes.urlMappings, element: <UserUrlMappingsPage /> },
-  { path: routes.urlDetails(':urlHash'), element: <UrlMappingDetailsPage /> },
+  {
+    path: routes.urlDetails(':urlHash'),
+    element: (
+      <Suspense fallback={<AccountPageLoadingState message="Loading URL details…" />}>
+        <UrlMappingDetailsPage />
+      </Suspense>
+    ),
+  },
 ] as const;
 
 function AppRoutes() {

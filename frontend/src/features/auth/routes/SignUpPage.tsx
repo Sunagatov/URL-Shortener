@@ -1,8 +1,7 @@
-import React, { useCallback } from 'react';
+import React from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { getUserProfile } from '@/shared/api/profileApi';
 import { signUp } from '@/features/auth/api/authApi';
 import {
   signUpSchema,
@@ -12,7 +11,7 @@ import {
 import type { SignUpResponse } from '@/features/auth/types/auth';
 import { routes } from '@/app/routes';
 import type { AuthTokens } from '@/shared/auth/types';
-import { useAuth } from '@/shared/auth/useAuth';
+import { useCompleteAuth } from '@/features/auth/model/useCompleteAuth';
 import { useApi } from '@/shared/api/useApi';
 import { Button } from '@/shared/ui';
 import { usePageTitle } from '@/shared/lib/usePageTitle';
@@ -72,7 +71,7 @@ const SignUpPage: React.FC = () => {
   const pw = usePasswordVisibility();
   const location = useLocation();
   const navigate = useNavigate();
-  const { login, updateUser } = useAuth();
+  const completeAuth = useCompleteAuth();
   const { execute, loading, error } = useApi<SignUpResponse>();
   const turnstile = useTurnstileVerification(features.authTurnstile);
   const destination = getAuthDestination(location.state);
@@ -87,21 +86,6 @@ const SignUpPage: React.FC = () => {
   const hasValidationErrors = Object.keys(errors).length > 0;
   const password = useWatch({ control, name: 'password', defaultValue: '' });
   const passwordStrength = getPasswordStrength(password);
-  const completeAuth = useCallback(
-    async (tokens: AuthTokens, targetDestination: string) => {
-      login(tokens, null);
-
-      try {
-        const profile = await getUserProfile();
-        updateUser(profile);
-      } catch {
-        // Best-effort profile hydration after authentication.
-      }
-
-      navigate(targetDestination, { replace: true });
-    },
-    [login, navigate, updateUser]
-  );
 
   const onSubmit = async (data: SignUpFormData) => {
     if (!turnstile.requireVerified()) {

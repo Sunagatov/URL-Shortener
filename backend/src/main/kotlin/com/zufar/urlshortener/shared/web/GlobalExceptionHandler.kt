@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
+import org.springframework.web.servlet.resource.NoResourceFoundException
 
 private const val INVALID_INPUT_CODE = "INVALID_INPUT"
 private const val INVALID_CREDENTIALS_CODE = "INVALID_CREDENTIALS"
@@ -20,6 +21,7 @@ private const val AUTHENTICATION_FAILED_CODE = "AUTHENTICATION_FAILED"
 private const val ACCESS_DENIED_CODE = "ACCESS_DENIED"
 private const val REQUEST_VALIDATION_FAILED_CODE = "REQUEST_VALIDATION_FAILED"
 private const val MALFORMED_JSON_CODE = "MALFORMED_JSON"
+private const val RESOURCE_NOT_FOUND_CODE = "RESOURCE_NOT_FOUND"
 private const val INTERNAL_SERVER_ERROR_CODE = "INTERNAL_SERVER_ERROR"
 
 @Suppress("unused")
@@ -79,6 +81,10 @@ class GlobalExceptionHandler {
 
         return errorResponse(HttpStatus.BAD_REQUEST, message, MALFORMED_JSON_CODE)
     }
+
+    @ExceptionHandler(NoResourceFoundException::class)
+    fun handleNoResourceFoundException(): ResponseEntity<ErrorResponse> =
+        errorResponse(HttpStatus.NOT_FOUND, "Resource not found", RESOURCE_NOT_FOUND_CODE)
 
     @ExceptionHandler(Exception::class)
     fun handleException(ex: Exception): ResponseEntity<ErrorResponse> {

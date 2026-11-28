@@ -9,6 +9,7 @@ const errorTypes = new Set([
   'URIError',
 ]);
 const measurements = new Set(['lcp', 'cls', 'inp', 'ttfb', 'fcp', 'duration_ms', 'status']);
+const journeys = new Set(['http', 'http.auth', 'http.links', 'http.analytics', 'http.other']);
 
 // Rebuild the payload rather than trying to redact arbitrary user-supplied text.
 export const sanitizeTelemetry: BeforeSendHook = item => {
@@ -48,7 +49,7 @@ export const sanitizeTelemetry: BeforeSendHook = item => {
   }
   if (item.type === 'measurement') {
     const source = item.payload as MeasurementEvent;
-    if (!['web-vitals', 'http'].includes(source.type)) return null;
+    if (source.type !== 'web-vitals' && !journeys.has(source.type)) return null;
     const values = Object.fromEntries(
       Object.entries(source.values).filter(
         ([key, value]) => measurements.has(key.toLowerCase()) && Number.isFinite(value)
@@ -60,16 +61,37 @@ export const sanitizeTelemetry: BeforeSendHook = item => {
   return null;
 };
 
-type RequestReporter = (status: number, duration: number) => void;
+type RequestReporter = (status: number, duration: number, journey: string) => void;
+
+function requestJourney(input: string): string {
+  try {
+    const pathname = new URL(input, window.location.href).pathname;
+    if (/^\/(?:api\/)?v1\/(?:auth|users)(?:\/|$)/.test(pathname)) return 'http.auth';
+    if (/^\/api\/v1\/urls(?:\/|$)/.test(pathname)) return 'http.links';
+    if (/^\/api\/v1\/analytics(?:\/|$)/.test(pathname)) return 'http.analytics';
+  } catch {
+    // Unparseable URLs do not enter telemetry.
+  }
+  return 'http.other';
+}
 
 // Observe outcomes only: never URLs, headers, bodies, response text or cookies.
 export function observeRequests(report: RequestReporter, collector: string): () => void {
   const originalFetch = window.fetch;
   const originalSend = XMLHttpRequest.prototype.send;
-  const emit = (status: number, start: number) => {
+  const originalOpen = XMLHttpRequest.prototype.open;
+  const xhrJourneys = new WeakMap<XMLHttpRequest, string>();
+  const observedOpen: typeof originalOpen = function (
+    this: XMLHttpRequest,
+    ...args: [method: string, url: string | URL, async?: boolean, username?: string | null, password?: string | null]
+  ) {
+    Reflect.apply(originalOpen, this, args);
+    xhrJourneys.set(this, requestJourney(String(args[1])));
+  };
+  const emit = (status: number, start: number, journey: string) => {
     if (status === 0 || status >= 400 || performance.now() - start >= 2000) {
       try {
-        report(status, performance.now() - start);
+        report(status, performance.now() - start, journey);
       } catch {
         /* Telemetry cannot affect a request. */
       }
@@ -81,10 +103,10 @@ export function observeRequests(report: RequestReporter, collector: string): () 
     const start = performance.now();
     try {
       const response = await originalFetch.call(window, input, init);
-      if (!["opaque", "opaqueredirect"].includes(response.type)) emit(response.status, start);
+      if (!["opaque", "opaqueredirect"].includes(response.type)) emit(response.status, start, requestJourney(url));
       return response;
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) emit(0, start);
+      if (!(error instanceof DOMException && error.name === 'AbortError')) emit(0, start, requestJourney(url));
       throw error;
     }
   };
@@ -96,7 +118,7 @@ export function observeRequests(report: RequestReporter, collector: string): () 
     };
     const onEnd = () => {
       this.removeEventListener('abort', onAbort);
-      if (!aborted) emit(this.status, start);
+      if (!aborted) emit(this.status, start, xhrJourneys.get(this) ?? 'http.other');
     };
     this.addEventListener('abort', onAbort, { once: true });
     this.addEventListener('loadend', onEnd, { once: true });
@@ -109,9 +131,11 @@ export function observeRequests(report: RequestReporter, collector: string): () 
     }
   };
   window.fetch = observedFetch;
+  XMLHttpRequest.prototype.open = observedOpen;
   XMLHttpRequest.prototype.send = observedSend;
   return () => {
     if (window.fetch === observedFetch) window.fetch = originalFetch;
+    if (XMLHttpRequest.prototype.open === observedOpen) XMLHttpRequest.prototype.open = originalOpen;
     if (XMLHttpRequest.prototype.send === observedSend)
       XMLHttpRequest.prototype.send = originalSend;
   };
@@ -128,11 +152,14 @@ export async function startBrowserTelemetry(url: string | undefined, app: string
       await import('@grafana/faro-web-sdk');
     let remaining = 60;
     let resetsAt = Date.now() + 60_000;
+    const entry = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/app-"]');
+    const version = entry?.src.match(/\/app-([A-Za-z0-9_-]+)\.js$/)?.[1];
+    const application = { name: app, environment: 'production', version };
     const faro = initializeFaro({
       url: endpoint.href,
       requestCompression: false,
-      app: { name: app, environment: 'production' },
-      metas: [{ app: { name: app, environment: 'production' } }],
+      app: application,
+      metas: [{ app: application }],
       sessionTracking: { enabled: false },
       instrumentations: [new ErrorsInstrumentation(), new WebVitalsInstrumentation()],
       preventGlobalExposure: true,
@@ -147,8 +174,8 @@ export async function startBrowserTelemetry(url: string | undefined, app: string
     });
     if (faro)
       observeRequests(
-        (status, duration) =>
-          faro.api.pushMeasurement({ type: 'http', values: { status, duration_ms: duration } }),
+        (status, duration, journey) =>
+          faro.api.pushMeasurement({ type: journey, values: { status, duration_ms: duration } }),
         endpoint.href
       );
   } catch {

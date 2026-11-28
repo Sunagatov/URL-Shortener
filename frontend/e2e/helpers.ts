@@ -1,4 +1,4 @@
-import { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /**
  * Helper function to sign up a new user
@@ -38,8 +38,9 @@ export async function signInUser(page: Page, email: string, password: string = '
  */
 export async function signOutUser(page: Page) {
   await page.getByRole('button', { name: /account/i }).click();
-  await page.getByRole('button', { name: /sign out/i }).click();
+  await page.getByRole('button', { name: /^sign out all devices$/i }).click();
   await page.waitForURL('**/', { timeout: 10000 });
+  await expect(page.getByRole('banner').getByRole('link', { name: 'Sign In', exact: true })).toBeVisible();
 }
 
 /**
