@@ -110,6 +110,9 @@ kotlin {
 
 tasks.withType<Test> {
     useJUnitPlatform()
+    // These tests opt in to a disposable loopback MongoDB. Changing that
+    // endpoint must not reuse a run that skipped the integration cases.
+    inputs.property("mongoIntegrationUri", providers.environmentVariable("URL_SHORTENER_TEST_MONGO_URI").orElse(""))
 }
 
 tasks.named<Jar>("jar") {

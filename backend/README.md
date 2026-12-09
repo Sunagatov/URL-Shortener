@@ -292,3 +292,5 @@ an older invalid snapshot cannot disable a subsequently repaired URL.
 The moderation audit and returned response both identify the reloaded current
 destination, so a concurrent edit cannot leave a misleading old host in the
 security audit record.
+The optional loopback MongoDB test endpoint is a Gradle test input; enabling it
+cannot reuse a cached run in which database integration cases were skipped.
