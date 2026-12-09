@@ -275,3 +275,11 @@ If runtime log-level control is enabled in another environment via the Actuator 
 - 🐛 **Issues:** [GitHub Issues](https://github.com/Sunagatov/URL-Shortener/issues)
 
 ❤️
+
+### Readiness diagnostics
+
+Database readiness keeps the public UP/DOWN response and bounded ping unchanged.
+Micrometer records check duration and a fixed failure category (DNS, timeout,
+connection, authentication, unhealthy response or unexpected). Logs record category
+changes without provider messages, addresses or credentials. Liveness remains
+independent of MongoDB.
