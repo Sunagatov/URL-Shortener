@@ -157,12 +157,11 @@ class UrlManagementService(
         try {
             urlValidator.validateUrl(urlMapping.originalUrl)
         } catch (ex: ApplicationException) {
-            val disabled = urlMapping.copy(
-                disabled = true,
-                disabledReason = "destination_failed_redirect_validation",
-                disabledAt = Instant.now(clock)
+            // The redirect snapshot may predate a destination edit, a click or
+            // deletion. Never replace the document or disable a newer URL.
+            urlRepository.disableInvalidDestination(
+                urlMapping.urlHash, urlMapping.originalUrl, Instant.now(clock)
             )
-            urlRepository.save(disabled)
             urlMappingAccessService.evictUrlMapping(urlMapping.urlHash)
             auditLogService.record(
                 "short_url_redirect_destination_blocked",

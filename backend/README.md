@@ -283,3 +283,9 @@ Micrometer records check duration and a fixed failure category (DNS, timeout,
 connection, authentication, unhealthy response or unexpected). Logs record category
 changes without provider messages, addresses or credentials. Liveness remains
 independent of MongoDB.
+## Concurrent moderation and redirect validation
+
+Disabling a link updates only its moderation fields. It preserves concurrent
+click counts, QR scans and destination edits, and cannot recreate a deleted
+mapping. Redirect validation additionally matches the inspected destination so
+an older invalid snapshot cannot disable a subsequently repaired URL.

@@ -73,14 +73,12 @@ class ModerationService(
 
         val mapping = urlRepository.findByUrlHash(normalizedUrlHash)
             .orElseThrow { ApplicationException.notFound(URL_NOT_FOUND_CODE, "URL mapping not found") }
-        val disabled = urlRepository.save(
-            mapping.copy(
-                disabled = true,
-                disabledReason = reason,
-                disabledAt = Instant.now(clock)
-            )
-        )
+        // Change moderation fields only: the read above is not a current copy
+        // of click counters or a concurrently edited destination.
+        urlRepository.disable(normalizedUrlHash, reason, Instant.now(clock))
         urlMappingAccessService.evictUrlMapping(normalizedUrlHash)
+        val disabled = urlRepository.findByUrlHash(normalizedUrlHash)
+            .orElseThrow { ApplicationException.notFound(URL_NOT_FOUND_CODE, "URL mapping not found") }
         auditLogService.record(
             "short_url_disabled",
             "success",

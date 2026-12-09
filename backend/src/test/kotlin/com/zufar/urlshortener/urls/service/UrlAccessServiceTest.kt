@@ -10,7 +10,6 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
-import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import org.springframework.security.access.AccessDeniedException
@@ -60,18 +59,16 @@ class UrlAccessServiceTest {
         val urlMapping = mapping(expirationDate = Instant.parse("2024-01-02T10:15:30Z"))
         whenever(urlValidator.validateUrl("https://example.com"))
             .thenThrow(ApplicationException.badRequest("INVALID_URL_REQUEST", "blocked"))
-        whenever(urlRepository.save(any<UrlMapping>())).thenAnswer { it.arguments[0] }
 
         val ex = assertThrows<ApplicationException> {
             service.ensureSafeRedirectDestination(urlMapping)
         }
 
-        val captor = argumentCaptor<UrlMapping>()
-        verify(urlRepository).save(captor.capture())
+        verify(urlRepository).disableInvalidDestination(
+            "abc12345", "https://example.com", Instant.parse("2024-01-01T10:15:30Z")
+        )
+        verify(urlRepository, org.mockito.kotlin.never()).save(any<UrlMapping>())
         assertEquals("URL_NOT_FOUND", ex.code)
-        assertEquals(true, captor.firstValue.disabled)
-        assertEquals("destination_failed_redirect_validation", captor.firstValue.disabledReason)
-        assertEquals(Instant.parse("2024-01-01T10:15:30Z"), captor.firstValue.disabledAt)
     }
 
     @Test

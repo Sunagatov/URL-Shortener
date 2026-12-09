@@ -11,6 +11,14 @@ import java.util.Optional
 
 interface UrlRepository : MongoRepository<UrlMapping, String> {
 
+    @Query("{'_id': ?0}")
+    @Update("{'\$set': {'disabled': true, 'disabledReason': ?1, 'disabledAt': ?2}}")
+    fun disable(urlHash: String, reason: String, disabledAt: Instant): Long
+
+    @Query("{'_id': ?0, 'originalUrl': ?1, 'disabled': {'\$ne': true}}")
+    @Update("{'\$set': {'disabled': true, 'disabledReason': 'destination_failed_redirect_validation', 'disabledAt': ?2}}")
+    fun disableInvalidDestination(urlHash: String, originalUrl: String, disabledAt: Instant): Long
+
     @Query("{'_id': ?0, 'disabled': {'\$ne': true}}")
     @Update("{'\$set': {'safetyInterstitialRequired': true, 'safetyInterstitialReason': 'abuse_reported'}}")
     fun requireSafetyInterstitial(urlHash: String): Long

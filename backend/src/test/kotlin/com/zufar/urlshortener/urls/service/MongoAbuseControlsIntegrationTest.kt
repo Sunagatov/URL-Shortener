@@ -90,6 +90,42 @@ class MongoAbuseControlsIntegrationTest {
         assertFalse(repository.findById("abc12345").orElseThrow().safetyInterstitialRequired)
     }
 
+    @Test
+    fun `disabling a link preserves later destination edits counters and warning evidence`() {
+        val repository = MongoRepositoryFactory(mongo).getRepository(UrlRepository::class.java)
+        mongo.insert(mapping())
+        repository.updateDestination("abc12345", "https://new.example", "new.example", true, "abuse_reported")
+        UrlVisitCounterService(mongo, java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))
+            .incrementVisitCounters("abc12345", true)
+
+        assertEquals(1L, repository.disable("abc12345", "moderator", now))
+
+        val disabled = repository.findById("abc12345").orElseThrow()
+        assertTrue(disabled.disabled)
+        assertEquals("https://new.example", disabled.originalUrl)
+        assertEquals(30, disabled.clickCount)
+        assertEquals(1, disabled.qrScanCount)
+        assertEquals("abuse_reported", disabled.safetyInterstitialReason)
+        assertEquals("moderator", disabled.disabledReason)
+    }
+
+    @Test
+    fun `invalid redirect snapshot cannot disable a repaired URL or recreate a deleted link`() {
+        val repository = MongoRepositoryFactory(mongo).getRepository(UrlRepository::class.java)
+        mongo.insert(mapping())
+        repository.updateDestination("abc12345", "https://repaired.example", "repaired.example", false, null)
+
+        assertEquals(0L, repository.disableInvalidDestination("abc12345", "https://example.com", now))
+        assertFalse(repository.findById("abc12345").orElseThrow().disabled)
+        assertEquals(1L, repository.disableInvalidDestination("abc12345", "https://repaired.example", now))
+        assertEquals(29, repository.findById("abc12345").orElseThrow().clickCount)
+
+        repository.deleteById("abc12345")
+        assertEquals(0L, repository.disable("abc12345", "moderator", now))
+        assertEquals(0L, repository.disableInvalidDestination("abc12345", "https://repaired.example", now))
+        assertFalse(repository.existsById("abc12345"))
+    }
+
     private fun mapping() = UrlMapping("abc12345", "https://zuf.uk/abc12345", "https://example.com",
         clickCount = 29, createdAt = now, expirationDate = now.plusSeconds(86400),
         requestIp = null, userAgent = null, userId = "owner")

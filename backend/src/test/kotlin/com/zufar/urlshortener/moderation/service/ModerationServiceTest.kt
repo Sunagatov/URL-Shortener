@@ -152,16 +152,18 @@ class ModerationServiceTest {
     @Test
     fun `disableUrlMapping marks mapping disabled for configured admin`() {
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("admin-user")
-        whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(mapping()))
-        whenever(urlRepository.save(any<UrlMapping>())).thenAnswer { it.arguments[0] }
+        val disabledAt = Instant.parse("2024-01-01T10:15:30Z")
+        whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(
+            Optional.of(mapping()), Optional.of(mapping().copy(disabled = true, disabledReason = "phishing", disabledAt = disabledAt))
+        )
 
         val result = service().disableUrlMapping("abc12345", DisableUrlMappingRequest("phishing"))
 
-        val captor = argumentCaptor<UrlMapping>()
-        verify(urlRepository).save(captor.capture())
+        verify(urlRepository).disable("abc12345", "phishing", disabledAt)
+        verify(urlRepository, never()).save(any<UrlMapping>())
         assertEquals(true, result.disabled)
-        assertEquals("phishing", captor.firstValue.disabledReason)
-        assertEquals(Instant.parse("2024-01-01T10:15:30Z"), captor.firstValue.disabledAt)
+        assertEquals("phishing", result.disabledReason)
+        assertEquals(disabledAt, result.disabledAt)
     }
 
     private fun mapping() = UrlMapping(
