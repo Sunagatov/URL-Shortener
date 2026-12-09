@@ -7,6 +7,8 @@ plugins {
     jacoco
 }
 
+extra["opentelemetry.version"] = "1.67.0"
+
 group = "com.zufar"
 version = "0.0.1"
 
