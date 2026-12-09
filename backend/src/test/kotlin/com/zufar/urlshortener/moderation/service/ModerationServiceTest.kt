@@ -21,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
 import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
+import org.mockito.kotlin.mock
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
 import java.time.Clock
@@ -38,14 +39,14 @@ class ModerationServiceTest {
     @Mock private lateinit var httpRequest: HttpServletRequest
     private val clock: Clock = Clock.fixed(Instant.parse("2024-01-01T10:15:30Z"), ZoneOffset.UTC)
 
-    private fun service(adminUserIds: String = "admin-user") = ModerationService(
+    private fun service(adminUserIds: String = "admin-user", audit: AuditLogService = AuditLogService()) = ModerationService(
         abuseReportRepository = abuseReportRepository,
         urlRepository = urlRepository,
         urlMappingAccessService = UrlMappingAccessService(urlRepository, authenticatedUserContext, clock),
         authenticatedUserIdProvider = authenticatedUserContext,
         clientIpResolver = clientIpResolver,
         moderationProperties = ModerationProperties(adminUserIds),
-        auditLogService = AuditLogService(),
+        auditLogService = audit,
         clock = clock
     )
 
@@ -164,6 +165,21 @@ class ModerationServiceTest {
         assertEquals(true, result.disabled)
         assertEquals("phishing", result.disabledReason)
         assertEquals(disabledAt, result.disabledAt)
+    }
+
+    @Test
+    fun `disable audit identifies the current destination after a concurrent edit`() {
+        val audit = mock<AuditLogService>()
+        val disabledAt = Instant.now(clock)
+        val current = mapping().copy(originalUrl = "https://current.example/path", disabled = true,
+            disabledReason = "phishing", disabledAt = disabledAt)
+        whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("admin-user")
+        whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(mapping()), Optional.of(current))
+
+        val result = service(audit = audit).disableUrlMapping("abc12345", DisableUrlMappingRequest("phishing"))
+
+        assertEquals(current.originalUrl, result.originalUrl)
+        verify(audit).record("short_url_disabled", "success", "admin-user", "abc12345", current.originalUrl, "phishing")
     }
 
     private fun mapping() = UrlMapping(

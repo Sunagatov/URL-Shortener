@@ -71,7 +71,7 @@ class ModerationService(
         val normalizedUrlHash = normalizeUrlHash(urlHash)
         val reason = request.reason.trim()
 
-        val mapping = urlRepository.findByUrlHash(normalizedUrlHash)
+        urlRepository.findByUrlHash(normalizedUrlHash)
             .orElseThrow { ApplicationException.notFound(URL_NOT_FOUND_CODE, "URL mapping not found") }
         // Change moderation fields only: the read above is not a current copy
         // of click counters or a concurrently edited destination.
@@ -84,7 +84,7 @@ class ModerationService(
             "success",
             actorUserId,
             normalizedUrlHash,
-            mapping.originalUrl,
+            disabled.originalUrl,
             reason
         )
         return UrlMappingDto.fromEntity(disabled)

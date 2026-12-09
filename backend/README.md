@@ -289,3 +289,6 @@ Disabling a link updates only its moderation fields. It preserves concurrent
 click counts, QR scans and destination edits, and cannot recreate a deleted
 mapping. Redirect validation additionally matches the inspected destination so
 an older invalid snapshot cannot disable a subsequently repaired URL.
+The moderation audit and returned response both identify the reloaded current
+destination, so a concurrent edit cannot leave a misleading old host in the
+security audit record.
