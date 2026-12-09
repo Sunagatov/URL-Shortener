@@ -103,3 +103,11 @@ If this project helps you learn or build, you can support its development.
     <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
   </a>
 </p>
+
+### CI notification evidence
+
+Completed source workflows publish structured results through
+`.github/workflows/monitoring-inbox.yml` using short-lived GitHub workload identity.
+No Google or Telegram credential is needed. Operational notification policy is
+managed separately; ordinary successful CI runs do not send Telegram messages.
+Build and test eligibility is unchanged.
