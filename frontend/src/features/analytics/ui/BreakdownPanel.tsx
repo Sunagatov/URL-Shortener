@@ -52,6 +52,16 @@ export function BreakdownPanel({ breakdown, title }: BreakdownPanelProps) {
           </div>
         )}
       </div>
+      {breakdown.dimension === 'locations' && (
+        <p className="px-5 pb-4 text-xs text-[color:var(--text-muted)]">
+          Approximate locations.{' '}
+          <a href="https://db-ip.com" target="_blank" rel="noopener noreferrer" className="underline">
+            IP Geolocation by DB-IP
+          </a>{' '}
+          (<a href="https://creativecommons.org/licenses/by/4.0/" className="underline">CC BY 4.0</a>).
+          {' '}Unknown includes visits without location data.
+        </p>
+      )}
     </div>
   );
 }

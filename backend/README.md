@@ -20,6 +20,19 @@
 
 ## 🚀 Quick Start
 
+Geographic analytics accepts an optional MMDB city database through `GEOIP_DB_PATH`.
+Without it, visits retain null country/city values and location breakdowns show
+Unknown. A missing/corrupt database never prevents shortening or redirecting.
+The `analytics.geoip.database.available` and
+`analytics.geoip.database.build.epoch.seconds` gauges expose loaded capability
+and the database's real build timestamp. The reader closes during shutdown.
+
+The Docker build accepts `GEOIP_DB_URL` and `GEOIP_DB_SHA256` for a checksum-pinned
+DB-IP City Lite snapshot; a failed download or digest check fails the build.
+Vault owns the production snapshot, deployment and refresh procedure. DB-IP Lite
+has reduced accuracy and coverage and uses CC BY 4.0; pages displaying location
+results include DB-IP attribution. Previously missing locations are not reconstructed.
+
 **📋 Prerequisites:** Java 25, the checked-in Gradle wrapper, MongoDB 7+, Docker Desktop
 
 ```bash
