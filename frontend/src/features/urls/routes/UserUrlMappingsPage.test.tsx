@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { getVisiblePages } from '@/features/urls/lib/urlMappings';
+import { getVisiblePages } from '@/shared/lib/urlMappings';
 import * as urlsApi from '@/features/urls/api/urlsApi';
 import UserUrlMappingsPage from '@/features/urls/routes/UserUrlMappingsPage';
 

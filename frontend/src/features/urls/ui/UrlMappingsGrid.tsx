@@ -1,4 +1,4 @@
-import { formatUrlDate } from '@/features/urls/lib/urlMappings';
+import { formatUrlDate } from '@/shared/lib/urlMappings';
 import type { UrlMapping } from '@/features/urls/types/url';
 import { UrlMappingCard } from '@/features/urls/ui/UrlMappingCard';
 

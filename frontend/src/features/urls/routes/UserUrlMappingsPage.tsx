@@ -7,7 +7,7 @@ import {
 } from '@/app/layout/AccountPageLayout';
 import { routes } from '@/app/routes';
 import { deleteUrl, getAllUserUrls } from '@/features/urls/api/urlsApi';
-import { PAGE_SIZE } from '@/features/urls/lib/urlMappings';
+import { PAGE_SIZE } from '@/shared/lib/urlMappings';
 import { urlCopyMessages, urlDeleteMessages } from '@/features/urls/lib/urlMessages';
 import { useUrlMappingsSelection } from '@/features/urls/model/useUrlMappingsSelection';
 import type { UrlMapping } from '@/features/urls/types/url';

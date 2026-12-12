@@ -5,7 +5,7 @@ const backendRestApiUrl = import.meta.env.VITE_BACKEND_REST_API_URL;
 export const getVisiblePages = (page: number, totalPages: number, maxVisiblePages = 5) => {
   const startPage = Math.max(
     0,
-    Math.min(page - Math.floor(maxVisiblePages / 2), Math.max(0, totalPages - maxVisiblePages))
+    Math.min(page - Math.floor(maxVisiblePages / 2), totalPages - maxVisiblePages)
   );
   const endPage = Math.min(totalPages, startPage + maxVisiblePages);
   return Array.from({ length: endPage - startPage }, (_, index) => startPage + index);
@@ -66,10 +66,12 @@ export const normalizeShortUrl = (shortUrl: string) => {
     const normalizedPathname = parsedShortUrl.pathname.replace(/\/+$/, '');
     const apiStylePathPattern = /^\/(?:api(?:\/v\d+)?)?\/[1-9A-HJ-NP-Za-km-z]{8}$/;
 
-    if (parsedBackendUrl && parsedShortUrl.origin !== parsedBackendUrl.origin) {
-      if (!apiStylePathPattern.test(normalizedPathname)) {
-        return shortUrl;
-      }
+    if (
+      parsedBackendUrl &&
+      parsedShortUrl.origin !== parsedBackendUrl.origin &&
+      !apiStylePathPattern.test(normalizedPathname)
+    ) {
+      return shortUrl;
     }
 
     return new URL(`/${shortUrlSlug}`, `${publicBase}/`).toString();

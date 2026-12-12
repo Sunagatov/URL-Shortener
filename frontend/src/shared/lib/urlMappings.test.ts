@@ -4,8 +4,16 @@ describe('urlMappings helpers', () => {
     vi.resetModules();
   });
 
+  it('keeps pagination inside short lists and near either boundary', async () => {
+    const { getVisiblePages } = await import('@/shared/lib/urlMappings');
+    expect(getVisiblePages(0, 0)).toEqual([]);
+    expect(getVisiblePages(1, 2)).toEqual([0, 1]);
+    expect(getVisiblePages(0, 7, 3)).toEqual([0, 1, 2]);
+    expect(getVisiblePages(6, 7, 3)).toEqual([4, 5, 6]);
+  });
+
   it('extracts the slug from a short url', async () => {
-    const { getShortUrlSlug } = await import('@/features/urls/lib/urlMappings');
+    const { getShortUrlSlug } = await import('@/shared/lib/urlMappings');
 
     expect(getShortUrlSlug('http://116.203.197.65/api/FkMwSG2B')).toBe('FkMwSG2B');
     expect(getShortUrlSlug('https://sho.rt/FkMwSG2B')).toBe('FkMwSG2B');
@@ -15,7 +23,7 @@ describe('urlMappings helpers', () => {
     vi.stubEnv('VITE_BACKEND_REST_API_URL', 'http://116.203.197.65/api');
     vi.resetModules();
 
-    const helpers = await import('@/features/urls/lib/urlMappings');
+    const helpers = await import('@/shared/lib/urlMappings');
 
     expect(helpers.getPublicShortUrlBase()).toBe('http://116.203.197.65');
     expect(helpers.normalizeShortUrl('http://116.203.197.65/api/FkMwSG2B')).toBe(
@@ -27,7 +35,7 @@ describe('urlMappings helpers', () => {
     vi.stubEnv('VITE_BACKEND_REST_API_URL', 'http://localhost:8080');
     vi.resetModules();
 
-    const helpers = await import('@/features/urls/lib/urlMappings');
+    const helpers = await import('@/shared/lib/urlMappings');
 
     expect(helpers.getPublicShortUrlBase()).toBe('http://localhost:8080');
     expect(helpers.normalizeShortUrl('http://localhost:8080/HZezBeaR')).toBe(
@@ -39,7 +47,7 @@ describe('urlMappings helpers', () => {
     vi.stubEnv('VITE_BACKEND_REST_API_URL', 'http://116.203.197.65/api');
     vi.resetModules();
 
-    const helpers = await import('@/features/urls/lib/urlMappings');
+    const helpers = await import('@/shared/lib/urlMappings');
 
     expect(helpers.normalizeShortUrl('https://sho.rt/FkMwSG2B')).toBe('https://sho.rt/FkMwSG2B');
   });
@@ -48,7 +56,7 @@ describe('urlMappings helpers', () => {
     vi.stubEnv('VITE_BACKEND_REST_API_URL', 'https://api.zuf.uk/api/v1');
     vi.resetModules();
 
-    const helpers = await import('@/features/urls/lib/urlMappings');
+    const helpers = await import('@/shared/lib/urlMappings');
 
     expect(helpers.getPublicShortUrlBase()).toBe('https://zuf.uk');
     expect(helpers.normalizeShortUrl('http://116.203.197.65/api/a7kvs1gB')).toBe(

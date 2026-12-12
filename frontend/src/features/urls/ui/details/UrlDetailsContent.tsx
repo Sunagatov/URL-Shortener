@@ -2,7 +2,7 @@ import { FaCalendarAlt, FaClock, FaEdit, FaLink, FaQrcode, FaTrash } from 'react
 import { QRCodeSVG } from 'qrcode.react';
 import { Button } from '@/shared/ui';
 import type { UrlMapping } from '@/features/urls/types/url';
-import { formatUrlDate, getDomainLabel } from '@/features/urls/lib/urlMappings';
+import { formatUrlDate, getDomainLabel } from '@/shared/lib/urlMappings';
 import { UrlMetadataRow, UrlSurfaceCard } from '@/features/urls/ui/UrlSurfacePrimitives';
 import { UrlValueField } from '@/features/urls/ui/UrlValueField';
 

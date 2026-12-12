@@ -1,5 +1,5 @@
 import { FaChevronLeft, FaChevronRight } from 'react-icons/fa';
-import { getVisiblePages, PAGE_SIZE } from '@/features/urls/lib/urlMappings';
+import { getVisiblePages, PAGE_SIZE } from '@/shared/lib/urlMappings';
 import { Button } from '@/shared/ui';
 
 interface UrlMappingsPaginationProps {

@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
 import { useState } from 'react';
 import { FaCheck, FaExternalLinkAlt, FaTrash } from 'react-icons/fa';
-import { getDomainLabel } from '@/features/urls/lib/urlMappings';
+import { getDomainLabel } from '@/shared/lib/urlMappings';
 import type { UrlMapping } from '@/features/urls/types/url';
 import { UrlFallbackIcon, UrlFavicon } from '@/features/urls/ui/UrlSurfacePrimitives';
 import { UrlValueField } from '@/features/urls/ui/UrlValueField';

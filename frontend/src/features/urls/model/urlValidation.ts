@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getPublicShortUrlBase } from '@/features/urls/lib/urlMappings';
+import { getPublicShortUrlBase } from '@/shared/lib/urlMappings';
 
 const unsafeDestinationMessage = 'This destination URL is not allowed for security reasons';
 
