@@ -8,6 +8,8 @@ A Kotlin and React application for creating short links, managing them in an acc
   </a>
 </p>
 
+[Create a short link at zuf.uk](https://zuf.uk/) · [Frontend](frontend) · [Backend](backend) · [API tests](https://github.com/Sunagatov/URL-Shortener-QA)
+
 ## Features
 
 - Public short-link creation and redirects.
@@ -94,20 +96,14 @@ Playwright checks use `npm run test:e2e` from `frontend/` with the expected loca
 services available. Production deployment, secrets and server operations are
 managed in the private Vault repository.
 
-## ☕ Support the project
-
-If this project helps you learn or build, you can support its development.
-
-<p>
-  <a href="https://buymeacoffee.com/lucky_1uck">
-    <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
-  </a>
-</p>
-
-### CI notification evidence
+## CI notification evidence
 
 Completed source workflows publish structured results through
 `.github/workflows/monitoring-inbox.yml` using short-lived GitHub workload identity.
 No Google or Telegram credential is needed. Operational notification policy is
 managed separately; ordinary successful CI runs do not send Telegram messages.
 Build and test eligibility is unchanged.
+
+## Licensing
+
+The [frontend licence](frontend/LICENSE) covers the frontend. Check with the author before reusing other components.

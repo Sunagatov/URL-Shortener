@@ -15,7 +15,7 @@
 
 ## What this project is
 
-Shorty URL Frontend is a React + TypeScript single-page application for the Shorty URL platform.
+URL Shortener Frontend is a React + TypeScript single-page application for the URL Shortener platform.
 
 It allows users to:
 
@@ -26,7 +26,7 @@ It allows users to:
 - use authenticated account pages protected by route guards
 - run unit, component, and Playwright E2E tests in a modern Vite-based setup
 
-This project communicates with the Shorty URL backend via REST API.
+This project communicates with the URL Shortener backend via REST API.
 
 ---
 
@@ -119,7 +119,7 @@ e2e/                        # Playwright tests
 
 - Node.js 22.22.2+ (Node.js 26 LTS is used in CI and Docker)
 - npm
-- Shorty URL backend running and reachable
+- URL Shortener backend running and reachable
 
 ---
 
@@ -241,13 +241,13 @@ This repository includes Docker support for serving the built frontend with Ngin
 ### Build image
 
 ```bash
-docker build -t shorty-url-frontend .
+docker build -t url-shortener-frontend .
 ```
 
 ### Run container
 
 ```bash
-docker run --rm -p 8080:80 shorty-url-frontend
+docker run --rm -p 8080:80 url-shortener-frontend
 ```
 
 Then open:
@@ -259,7 +259,7 @@ http://localhost:8080
 From the monorepo root, build with:
 
 ```bash
-docker build -f frontend/Dockerfile --build-arg VITE_BACKEND_REST_API_URL=http://localhost:8080 -t shorty-url-frontend frontend
+docker build -f frontend/Dockerfile --build-arg VITE_BACKEND_REST_API_URL=http://localhost:8080 -t url-shortener-frontend frontend
 ```
 
 ---
