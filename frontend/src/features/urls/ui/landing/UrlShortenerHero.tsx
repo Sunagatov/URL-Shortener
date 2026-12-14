@@ -37,20 +37,20 @@ export function UrlShortenerHero({
       <div className="absolute inset-0 bg-grid-dark pointer-events-none" />
 
       <div className="relative z-10 mx-auto w-full max-w-3xl px-4 py-5 text-center sm:px-6 md:py-10">
-        <div className="mb-4 inline-flex animate-fade-up items-center gap-2 rounded-full border border-[color:var(--border-strong)] bg-[var(--surface-hover)] px-3 py-1 text-xs text-[color:var(--text-secondary)] backdrop-blur-sm sm:text-sm md:mb-8">
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[color:var(--border-strong)] bg-[var(--surface-hover)] px-3 py-1 text-xs text-[color:var(--text-secondary)] backdrop-blur-sm sm:text-sm md:mb-8">
           <HeroBadgeIcon className="h-3 w-3 text-amber-400" />
           Trusted by 500K+ users worldwide
         </div>
 
         <h1
-          className="mb-4 text-[2.35rem] font-bold leading-[1.04] tracking-tight text-[color:var(--text-primary)] animate-fade-up-d1 sm:text-5xl md:mb-6 md:text-[68px]"
+          className="mb-4 text-[2.35rem] font-bold leading-[1.04] tracking-tight text-[color:var(--text-primary)] sm:text-5xl md:mb-6 md:text-[68px]"
           style={{ fontFamily: 'var(--font-display)' }}
         >
           URL shortener for
           <span className="gradient-text-animated mt-1 block">powerful short links</span>
         </h1>
 
-        <p className="mx-auto mb-6 max-w-xl text-[15px] leading-relaxed text-[color:var(--text-secondary)] animate-fade-up-d2 md:mb-10 md:text-xl">
+        <p className="mx-auto mb-6 max-w-xl text-[15px] leading-relaxed text-[color:var(--text-secondary)] md:mb-10 md:text-xl">
           Create memorable links, track performance, and share with confidence. Free forever — no
           sign-up required.
         </p>
@@ -174,7 +174,7 @@ export function UrlShortenerForm({
   onSubmit,
 }: UrlShortenerFormProps) {
   return (
-    <div className="glass-card group relative mb-6 animate-fade-up-d3 overflow-hidden p-2.5">
+    <div className="glass-card group relative mb-6 overflow-hidden p-2.5">
       <div className="pointer-events-none absolute inset-0 rounded-[20px] border border-[color:var(--border)] transition-all duration-300 group-focus-within:border-blue-400/35 group-focus-within:shadow-[inset_0_0_0_1px_rgba(96,165,250,0.22),inset_0_0_42px_rgba(59,130,246,0.18),0_0_0_1px_rgba(59,130,246,0.12)]" />
       <form onSubmit={onSubmit}>
         <div className="flex flex-col gap-2 sm:flex-row">
