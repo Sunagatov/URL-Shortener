@@ -20,9 +20,11 @@ Success is recorded only after the mail sender returns. An ambiguous SMTP
 acknowledgement or worker crash after sending can cause a retry/duplicate; this
 is not an exactly-once delivery guarantee or a monetary spending cap.
 
-Runtime enablement and SMTP credentials belong in
-[Vault](https://github.com/Sunagatov/Vault/blob/development/apps/url-shortener/backend/POSTMARK_SMTP_SETUP.md).
-The source defaults and environment-property names are in application.properties.
+For local tests, point `MAIL_HOST` and `MAIL_PORT` at a test SMTP server and
+check the authentication and TLS settings in
+[application.properties](../../src/main/resources/application.properties).
+Set `APP_URLS_EXPIRATION_REMINDERS_ENABLED=true` in the local process to
+enable polling. Keep production credentials in the private deployment environment.
 When reminders are disabled, creation cannot accept a new reminder opt-in.
 The current release must retain the password hash decoder described in the
 [authentication lifecycle](auth-security-lifecycle.md) during recovery/rollback.

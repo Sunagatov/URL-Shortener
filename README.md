@@ -2,6 +2,8 @@
 
 A Kotlin and React application for creating short links, managing them in an account and inspecting usage analytics.
 
+[Changelog](CHANGELOG.md)
+
 <p>
   <a href="https://buymeacoffee.com/lucky_1uck">
     <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
