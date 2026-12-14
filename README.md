@@ -10,13 +10,13 @@ A Kotlin and React application for creating short links, managing them in an acc
   </a>
 </p>
 
-[Create a short link at zuf.uk](https://zuf.uk/) · [Frontend](frontend) · [Backend](backend) · [API tests](https://github.com/Sunagatov/URL-Shortener-QA)
+[Create a short link at zuf.uk](https://zuf.uk/) · [Frontend](frontend) · [Backend](backend) · [Python API tests and compatibility notes](https://github.com/Sunagatov/URL-Shortener-QA#compatibility)
 
 ## Features
 
-- Public short-link creation and redirects.
+- Public short links with optional custom aliases and expiry dates.
 - Account registration, sign-in and authenticated link management.
-- Link details, expiration handling and analytics APIs.
+- Link analytics, safety confirmation pages and optional email reminders before expiry.
 - Request validation, policy-based rate limiting and configurable abuse safeguards.
 - A React account interface with unit/component and end-to-end tests.
 
@@ -38,8 +38,8 @@ cp backend/.env.example backend/.env.local
 ```
 
 Edit the local file to supply the values required by the backend, including a
-local JWT signing secret. Root Compose reads `backend/.env.local`; it overrides
-the MongoDB URI to use the database container. Then start the stack:
+JWT signing secret of at least 32 bytes. Root Compose reads `backend/.env.local`
+and overrides the MongoDB URI to use the database container. Then start the stack:
 
 ```bash
 docker compose up -d --build
@@ -53,7 +53,8 @@ docker compose up -d --build
 
 On Windows PowerShell, use `Copy-Item backend/.env.example backend/.env.local`
 for the copy step. Email and external authentication/challenge integrations
-need their own configuration; see the backend setup for optional services.
+need their own configuration. See the [backend settings](backend/README.md#optional-integrations)
+and [frontend build settings](frontend/README.md#optional-integrations).
 
 ## Develop modules directly
 
@@ -109,4 +110,4 @@ The [build workflow](.github/workflows/dev-branch-pr-deployment-pipeline.yml) ch
 
 ## Licensing
 
-The [frontend licence](frontend/LICENSE) covers the frontend. Check with the author before reusing other components.
+See the [frontend licence](frontend/LICENSE) and [backend licensing terms](backend/README.md#-license) for the conditions on reuse.

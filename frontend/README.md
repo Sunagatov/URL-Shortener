@@ -74,7 +74,7 @@ This project communicates with the URL Shortener backend via REST API.
 | Email/password sign up   | Implemented     | Client-side validation via Zod                            |
 | Email/password sign in   | Implemented     | Token-based authentication flow                           |
 | Protected account routes | Implemented     | `/account/*` routes are guarded                           |
-| URL shortening           | Implemented     | Public home page supports shortening                      |
+| URL shortening           | Implemented     | Optional custom alias (3–30 letters, digits, hyphens or underscores)                      |
 | User URL list            | Implemented     | Pagination and deletion flow                              |
 | URL details page         | Implemented     | Uses canonical `expirationDate` field                          |
 | Token refresh flow       | Implemented     | Axios-based refresh handling                              |
@@ -141,9 +141,22 @@ VITE_BACKEND_REST_API_URL=http://localhost:8080
 
 | Variable                         | Required | Description                      |
 | -------------------------------- | -------- | -------------------------------- |
-| `VITE_BACKEND_REST_API_URL` | Yes      | Base URL of the backend REST API |
+| `VITE_BACKEND_REST_API_URL` | Yes      | Origin of the backend REST API |
 
-Never commit real environment values.
+Use the backend origin without an `/api/v1` suffix. The client adds the API paths.
+
+### Optional integrations
+
+- **Google sign-in.** Set `VITE_GOOGLE_OAUTH_CLIENT_ID` and configure the
+  [backend OAuth settings](../backend/README.md#optional-integrations).
+  The callback path is `/auth/google/callback` on the frontend origin.
+- **Turnstile.** Set `VITE_TURNSTILE_SITE_KEY` and enable
+  `VITE_TURNSTILE_AUTH_ENABLED` or `VITE_TURNSTILE_URL_CREATE_ENABLED`
+  for the flows that require a challenge.
+
+Vite exposes these values in the browser bundle. Keep all secrets on the server.
+Restart Vite after local changes. For Docker builds, pass the values as build
+arguments and rebuild the image.
 
 ---
 
@@ -212,16 +225,13 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-### Important E2E note
+The [Playwright configuration](playwright.config.ts) starts its own Vite server
+on port `3000`. Stop any server using that port first. The suite needs a
+working backend for sign-in and link creation. It uses `http://localhost:8080`
+unless you set `VITE_BACKEND_REST_API_URL` in the Playwright process environment.
 
-The E2E suite expects a working backend with the expected authentication and URL APIs.
-
-By default:
-
-- frontend runs on `http://localhost:3000`
-- backend should be reachable through `VITE_BACKEND_REST_API_URL`
-
-You can override the frontend port for Playwright if needed:
+Port 3001 is allowed by the default backend CORS settings. To use it instead
+of port 3000, run this command in a POSIX shell.
 
 ```bash
 PLAYWRIGHT_FRONTEND_PORT=3001 npm run test:e2e
@@ -263,16 +273,9 @@ Open `http://localhost:3000`. Rebuild the image if the API address changes.
 - account pages are protected behind route guards
 - sign-up requires `firstName`, `lastName`, `country`, `age`, `email`, and `password`
 - sign-in uses email/password
-- social auth buttons are currently placeholders and intentionally disabled
-
----
-
-## Known limitations
-
-- Set `VITE_GOOGLE_OAUTH_CLIENT_ID` to enable Google sign-in. Register `/auth/google/callback` on the frontend origin as the callback path. GitHub sign-in is unavailable.
-- profile editing is not fully implemented
-- some feature documentation may still lag behind the code and should be updated incrementally
-- full E2E success depends on a compatible running backend
+- Google sign-in and account linking require the [optional integration](#optional-integrations)
+- GitHub sign-in is unavailable
+- users can edit their first name, last name, country and age on [the profile page](src/features/account/routes/UserAccountPage.tsx)
 
 ---
 

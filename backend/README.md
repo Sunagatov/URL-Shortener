@@ -88,7 +88,9 @@ backend-only stack first so that the two API containers do not compete for port 
 Run the following command from `backend/`. The integration tests gated by
 `URL_SHORTENER_TEST_MONGO_URI` also need a disposable MongoDB instance.
 See the [CI workflow](../.github/workflows/dev-branch-pr-deployment-pipeline.yml)
-for the isolated test setup.
+for the isolated test setup. Gradle tracks the optional loopback MongoDB
+endpoint as a test input so enabling it invalidates a cached run that skipped
+the database cases.
 
 ```bash
 ./gradlew test
@@ -118,8 +120,8 @@ URL Shortener Backend is a REST API that generates short URLs from long ones, ha
 | 🏗️ Framework | Spring Boot 4.1.2, Spring Security, Spring Actuator |
 | 🗄️ Database | MongoDB 7 |
 | 🔐 Auth | JWT (access + refresh tokens) |
-| ⚡ Caching | Caffeine (1 hour TTL) |
-| 🚦 Rate Limiting | Custom filter (100 req/min per IP) |
+| ⚡ Caching | Caffeine (30 minutes after write by default) |
+| 🚦 Rate Limiting | Bucket4j with separate policies for authentication, creation, redirects, browser logs and authenticated requests |
 | 🧪 Testing | JUnit Jupiter, Spring Boot Test, Mockito |
 | 📝 API Docs | OpenAPI 3 (Scalar) |
 | 🚢 Deployment | Docker (multi-stage build) |
@@ -130,29 +132,32 @@ URL Shortener Backend is a REST API that generates short URLs from long ones, ha
 
 | Feature | Description | Spec |
 |---|---|---|
-| 🔐 **Sign Up** | User registration with email/password and 6-digit email verification | [docs/features/auth-signup.md](docs/features/auth-signup.md) |
+| 🔐 **Sign Up** | Email and password registration with optional six-digit email verification | [docs/features/auth-signup.md](docs/features/auth-signup.md) |
 | 🔑 **Sign In** | Authentication with credentials, token generation | [docs/features/auth-signin.md](docs/features/auth-signin.md) |
 | 🔄 **Token Refresh** | Refresh access tokens without re-authentication | [docs/features/auth-refresh-token.md](docs/features/auth-refresh-token.md) |
 | 🔗 **Shorten URL** | Generate short URLs with optional expiration | [docs/features/url-shorten.md](docs/features/url-shorten.md) |
-| ↗️ **URL Redirect** | Fast 302 redirects with caching and analytics | [docs/features/url-redirect.md](docs/features/url-redirect.md) |
+| ↗️ **URL Redirect** | HTTP 302 redirects with analytics, or a confirmation page for links that require a safety check | [docs/features/url-redirect.md](docs/features/url-redirect.md) |
 
-> Each feature has a comprehensive spec covering user stories, functional requirements, API endpoints, data models, security, and acceptance criteria.
+See also [abuse safeguards](docs/features/abuse-safeguards.md),
+[expiration reminders](docs/features/url-expiration-reminders.md) and
+[profile updates](docs/features/user-profile.md).
 
 ---
 
 ## 📁 Project Structure
 
-```
-src/main/kotlin/com/zufar/urlshortener/
-├── auth/                # Authentication (JWT, sign up, sign in)
-├── common/              # Shared config (CORS, cache, rate limit, security)
-├── shorten/             # URL shortening domain
-│   ├── controller/      # REST endpoints
-│   ├── service/         # Business logic
-│   ├── repository/      # MongoDB repositories
-│   └── dto/             # Request/response models
-└── user/                # User management
-```
+The [Kotlin source](src/main/kotlin/com/zufar/urlshortener) is organised by feature.
+
+| Package | Responsibility |
+| --- | --- |
+| [auth](src/main/kotlin/com/zufar/urlshortener/auth) | Registration, sign-in, token refresh and account recovery |
+| [users](src/main/kotlin/com/zufar/urlshortener/users) | User accounts and profiles |
+| [urls](src/main/kotlin/com/zufar/urlshortener/urls) | Link creation, management, redirects and expiration |
+| [analytics](src/main/kotlin/com/zufar/urlshortener/analytics) | Link visits and account statistics |
+| [moderation](src/main/kotlin/com/zufar/urlshortener/moderation) | Abuse reports and link moderation |
+| [frontendlogs](src/main/kotlin/com/zufar/urlshortener/frontendlogs) | Browser log ingestion |
+| [health](src/main/kotlin/com/zufar/urlshortener/health) | Service health checks |
+| [shared](src/main/kotlin/com/zufar/urlshortener/shared) | Shared web, caching and rate limit configuration |
 
 ---
 
@@ -169,10 +174,10 @@ src/main/kotlin/com/zufar/urlshortener/
 | `APP_AUTH_EMAIL_VERIFICATION_EXPIRATION_MINUTES` | ❌ | Defaults to `10` |
 | `APP_AUTH_EMAIL_VERIFICATION_RESEND_COOLDOWN_SECONDS` | ❌ | Defaults to `60` |
 | `APP_AUTH_EMAIL_VERIFICATION_MAIL_FROM` | ❌ | Defaults to `noreply@shorty.local` |
-| `MAIL_HOST` | ❌ | Defaults to `smtp.postmarkapp.com` for Postmark SMTP |
+| `MAIL_HOST` | ❌ | SMTP hostname. Empty by default |
 | `MAIL_PORT` | ❌ | Defaults to `587` |
-| `MAIL_USERNAME` | ❌ | Postmark SMTP username |
-| `MAIL_PASSWORD` | ❌ | Postmark SMTP password |
+| `MAIL_USERNAME` | ❌ | SMTP username |
+| `MAIL_PASSWORD` | ❌ | SMTP password |
 | `MAIL_SMTP_AUTH` | ❌ | Defaults to `true` |
 | `MAIL_SMTP_STARTTLS_ENABLE` | ❌ | Defaults to `true` |
 | `APP_URLS_EXPIRATION_DEFAULT_DAYS` | ❌ | Defaults to `365` |
@@ -182,6 +187,7 @@ src/main/kotlin/com/zufar/urlshortener/
 | `APP_URLS_PAGINATION_DEFAULT_SIZE` | ❌ | Defaults to `10` |
 | `APP_URLS_PAGINATION_MAX_SIZE` | ❌ | Defaults to `100` |
 | `APP_URLS_REDIRECT_MAX_CACHE_SECONDS` | ❌ | Defaults to `3600` |
+| `APP_URLS_PROTECTION_GLOBAL_DAILY_QUOTA` | ❌ | Defaults to `2000` |
 | `APP_URLS_PROTECTION_ANONYMOUS_DAILY_QUOTA` | ❌ | Defaults to `25` |
 | `APP_URLS_PROTECTION_AUTHENTICATED_DAILY_QUOTA` | ❌ | Defaults to `250` |
 | `APP_URLS_PROTECTION_DESTINATION_HOST_DAILY_QUOTA` | ❌ | Defaults to `500` |
@@ -194,7 +200,8 @@ src/main/kotlin/com/zufar/urlshortener/
 | `APP_MODERATION_AUTO_INTERSTITIAL_REPORT_THRESHOLD` | ❌ | Defaults to `1` report in the auto-action window. |
 | `APP_MODERATION_AUTO_DISABLE_REPORT_THRESHOLD` | ❌ | Defaults to `3` reports in the auto-action window. |
 | `APP_MODERATION_AUTO_ACTION_WINDOW_HOURS` | ❌ | Defaults to `24` |
-| `CORS_ALLOWED_ORIGINS` | ❌ | Defaults to `http://localhost:3000` |
+| `CORS_ALLOWED_ORIGINS` | ❌ | Defaults to HTTP origins on `localhost` and `127.0.0.1` at ports 3000, 3001 and 3010 |
+| `CORS_ALLOWED_ORIGIN_PATTERNS` | ❌ | Defaults to `http://localhost:*` and `http://127.0.0.1:*` |
 | `RATE_LIMIT_ENABLED` | ❌ | Defaults to `true` |
 | `RATE_LIMIT_TRUSTED_PROXIES` | ❌ | Comma-separated trusted proxy CIDRs/IPs for `X-Forwarded-For` handling |
 | `RATE_LIMIT_BUCKET_CACHE_MAX_SIZE` | ❌ | Defaults to `100000` |
@@ -219,14 +226,32 @@ src/main/kotlin/com/zufar/urlshortener/
 | `CACHE_NAMES` | ❌ | Defaults to `urlMappings` |
 | `LOG_LEVEL_ROOT` | ❌ | Defaults to `WARN` |
 | `LOG_LEVEL_APP` | ❌ | Defaults to `INFO` |
-| `LOG_LEVEL_HTTP_ACCESS` | ❌ | Defaults to `INFO` |
+| `LOG_LEVEL_HTTP_ACCESS` | ❌ | Defaults to `WARN` |
 | `LOG_SLOW_REQUEST_THRESHOLD_MS` | ❌ | Defaults to `1000` |
 | `LOG_MAX_FILE_SIZE` | ❌ | Defaults to `10MB` |
 | `LOG_MAX_HISTORY` | ❌ | Defaults to `30` |
 
-See `.env.example` for local defaults and `.env.prod` for the production template.
+Copy [`.env.example`](.env.example) for local development. The
+[application properties](src/main/resources/application.properties) define defaults
+for unset variables.
 
-Rate limiting is policy-based rather than global:
+### Optional integrations
+
+- **Email.** Configure an SMTP host and credentials for outbound mail. SMTP defaults to port 587
+  and requires STARTTLS. Set `APP_AUTH_EMAIL_VERIFICATION_ENABLED=true`
+  to require a six-digit code at sign-up. Codes expire after ten minutes by default.
+  Enable `APP_URLS_EXPIRATION_REMINDERS_ENABLED` separately for reminder emails.
+- **Google sign-in.** Set `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`
+  on the server. Register the exact `GOOGLE_OAUTH_REDIRECT_URI` with Google.
+  It defaults to `http://localhost:3000/auth/google/callback`. Use the same client ID
+  in the [frontend](../frontend/README.md#optional-integrations).
+- **Turnstile.** Configure `TURNSTILE_SECRET_KEY` on the backend and enable
+  `TURNSTILE_ENABLED`. Match the `TURNSTILE_AUTH_ENABLED` and
+  `TURNSTILE_URL_CREATE_ENABLED` flags to the corresponding frontend settings.
+
+### Rate limiting
+
+Each request category has its own token bucket.
 
 - `auth`: public auth endpoints, keyed by client IP
 - `public_create`: `POST /api/v1/urls`, keyed by client IP
@@ -236,7 +261,7 @@ Rate limiting is policy-based rather than global:
 
 429 responses include `Retry-After`, `X-RateLimit-Limit`, `X-RateLimit-Remaining`, `X-RateLimit-Reset`, and structured JSON metadata including `code`, `requestId`, and `retryAfterSeconds`.
 
-Email verification uses a 6-digit code with a default 10-minute lifetime when `APP_AUTH_EMAIL_VERIFICATION_ENABLED=true`. The default SMTP shape targets Postmark (`smtp.postmarkapp.com:587` with STARTTLS). If delivery is unavailable, the backend records only a sanitized fallback event and does not write verification codes to logs.
+### Structured logs
 
 For structured JSON logs in production, enable the `json-logs` Spring profile. Example:
 
@@ -245,8 +270,6 @@ SPRING_PROFILES_ACTIVE=json-logs
 ```
 
 ## Logging
-
-The backend uses a low-noise logging policy intended for production debugging and support investigation.
 
 - Default levels: `root=WARN`, `com.zufar.urlshortener=INFO`, `http.access=WARN`.
 - INFO is reserved for important receipts such as `auth_sign_in_succeeded`, `auth_sign_up_completed`, `short_url_created`, and `short_url_deleted`.
@@ -257,6 +280,26 @@ The backend uses a low-noise logging policy intended for production debugging an
 - If you temporarily need more detail, raise specific package logger levels rather than enabling DEBUG globally.
 
 If runtime log-level control is enabled in another environment via the Actuator loggers endpoint, keep that endpoint protected and do not expose it publicly.
+
+---
+
+## Readiness diagnostics
+
+Database readiness keeps the public UP/DOWN response and bounded ping unchanged.
+Micrometer records check duration and a fixed failure category (DNS, timeout,
+connection, authentication, unhealthy response or unexpected). Logs record category
+changes without provider messages, addresses or credentials. Liveness remains
+independent of MongoDB.
+
+## Concurrent moderation and redirect validation
+
+Disabling a link updates only its moderation fields. It preserves concurrent
+click counts, QR scans and destination edits, and cannot recreate a deleted
+mapping. Redirect validation additionally matches the inspected destination so
+an older invalid snapshot cannot disable a subsequently repaired URL.
+The moderation audit and returned response both identify the reloaded current
+destination, so a concurrent edit cannot leave a misleading old host in the
+security audit record.
 
 ---
 
@@ -275,7 +318,7 @@ If runtime log-level control is enabled in another environment via the Actuator 
 
 ## 📄 License
 
-📜 CC BY-NC 4.0 — free for educational and personal use with author attribution. Commercial use requires explicit written permission from the author ([zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com)).
+📜 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) — free for educational and personal use with author attribution. Commercial use requires explicit written permission from the author ([zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com)).
 
 ---
 
@@ -287,22 +330,3 @@ If runtime log-level control is enabled in another environment via the Actuator 
 - 🐛 **Issues:** [GitHub Issues](https://github.com/Sunagatov/URL-Shortener/issues)
 
 ❤️
-
-### Readiness diagnostics
-
-Database readiness keeps the public UP/DOWN response and bounded ping unchanged.
-Micrometer records check duration and a fixed failure category (DNS, timeout,
-connection, authentication, unhealthy response or unexpected). Logs record category
-changes without provider messages, addresses or credentials. Liveness remains
-independent of MongoDB.
-## Concurrent moderation and redirect validation
-
-Disabling a link updates only its moderation fields. It preserves concurrent
-click counts, QR scans and destination edits, and cannot recreate a deleted
-mapping. Redirect validation additionally matches the inspected destination so
-an older invalid snapshot cannot disable a subsequently repaired URL.
-The moderation audit and returned response both identify the reloaded current
-destination, so a concurrent edit cannot leave a misleading old host in the
-security audit record.
-The optional loopback MongoDB test endpoint is a Gradle test input; enabling it
-cannot reuse a cached run in which database integration cases were skipped.
