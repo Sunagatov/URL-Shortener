@@ -12,7 +12,6 @@ Use this file only as a router. Do not duplicate detailed project knowledge here
 | Cross-cutting feature inventory | `docs/features-2026.md` |
 | Backend implementation | `backend/src/main/kotlin` and `backend/src/test/kotlin` |
 | Frontend implementation | `frontend/src`, `frontend/e2e`, and nearby tests |
-| Production deploy/runtime/secrets/observability/backups | Vault |
 
 Rules:
 

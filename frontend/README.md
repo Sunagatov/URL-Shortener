@@ -3,7 +3,6 @@
 **A modern React frontend for URL shortening: fast, type-safe, and production-ready.**
 
 [Community](https://t.me/zufarexplained) |
-[Good First Issues](https://github.com/Sunagatov/URL-Shortener/issues?q=is%3Aopen+label%3A%22good+first+issue%22) |
 [Issues](https://github.com/Sunagatov/URL-Shortener/issues)
 
 [![License: CC BY-NC 4.0](https://img.shields.io/badge/license-CC%20BY--NC%204.0-lightgrey.svg)](LICENSE)
@@ -54,6 +53,12 @@ This project communicates with the URL Shortener backend via REST API.
 | `/`                              | Public URL shortener landing page | No            |
 | `/signin`                        | Sign-in page                      | No            |
 | `/signup`                        | Sign-up page                      | No            |
+| `/forgot-password` | Request a recovery email | No |
+| `/reset-password` | Set a new password using a recovery link | No |
+| `/verify-email` | Confirm an email address | No |
+| `/auth/google/callback` | Complete Google sign-in | No |
+| `/abuse` | Report abuse | No |
+| `/account/analytics` | Link analytics | Yes |
 | `/account/dashboard`             | Dashboard                         | Yes           |
 | `/account/profile`               | User profile                      | Yes           |
 | `/account/security`              | Security settings                 | Yes           |
@@ -74,7 +79,8 @@ This project communicates with the URL Shortener backend via REST API.
 | URL details page         | Implemented     | Uses canonical `expirationDate` field                          |
 | Token refresh flow       | Implemented     | Axios-based refresh handling                              |
 | Docker production image  | Implemented     | Nginx serves built assets                                 |
-| Google sign-in           | Implemented     | State/S256 PKCE callback and explicit account linking; provider setup belongs in Vault |
+| Google sign-in           | Implemented     | State/S256 PKCE callback and explicit account linking with a configured client ID |
+| Link analytics | Implemented | Account dashboard with a dedicated analytics page |
 | Expiration reminders     | Implemented     | Optional verified-owner email within 24 hours of expiry; delivery requires SMTP |
 
 ---
@@ -125,7 +131,7 @@ e2e/                        # Playwright tests
 
 ## Environment variables
 
-Create a `.env` file in the project root:
+Create `frontend/.env` alongside the frontend `package.json`.
 
 ```bash
 VITE_BACKEND_REST_API_URL=http://localhost:8080
@@ -156,7 +162,7 @@ Vitest matchers are registered through `@testing-library/jest-dom/vitest`.
 ```bash
 git clone https://github.com/Sunagatov/URL-Shortener.git
 cd URL-Shortener/frontend
-npm install
+npm ci
 npm run dev
 ```
 
@@ -199,7 +205,10 @@ npm run test
 
 ### E2E tests
 
+Install the Chromium browser once for the current Playwright version.
+
 ```bash
+npx playwright install chromium
 npm run test:e2e
 ```
 
@@ -236,31 +245,16 @@ build/
 
 ## Docker
 
-This repository includes Docker support for serving the built frontend with Nginx.
-
-### Build image
-
-```bash
-docker build -t url-shortener-frontend .
-```
-
-### Run container
+Build from the directory containing this README. The browser uses the API
+address embedded at build time. Start the backend on port 8080 and stop any
+Vite server on port 3000 before starting Nginx.
 
 ```bash
-docker run --rm -p 8080:80 url-shortener-frontend
+docker build --build-arg VITE_BACKEND_REST_API_URL=http://localhost:8080 -t url-shortener-frontend .
+docker run --rm -p 3000:80 url-shortener-frontend
 ```
 
-Then open:
-
-```text
-http://localhost:8080
-```
-
-From the monorepo root, build with:
-
-```bash
-docker build -f frontend/Dockerfile --build-arg VITE_BACKEND_REST_API_URL=http://localhost:8080 -t url-shortener-frontend frontend
-```
+Open `http://localhost:3000`. Rebuild the image if the API address changes.
 
 ---
 
@@ -275,7 +269,7 @@ docker build -f frontend/Dockerfile --build-arg VITE_BACKEND_REST_API_URL=http:/
 
 ## Known limitations
 
-- Google OAuth is implemented; callback/client configuration belongs in Vault. GitHub OAuth is not implemented.
+- Set `VITE_GOOGLE_OAUTH_CLIENT_ID` to enable Google sign-in. Register `/auth/google/callback` on the frontend origin as the callback path. GitHub sign-in is unavailable.
 - profile editing is not fully implemented
 - some feature documentation may still lag behind the code and should be updated incrementally
 - full E2E success depends on a compatible running backend
@@ -316,5 +310,4 @@ The SDK loads separately after startup and collects error types/script locations
 Core Web Vitals and numeric outcomes for failed or slow requests. It does not
 collect error message text, request URLs, headers, bodies, form values, user IDs
 or session IDs. Each page has a 60-signal/minute limit; telemetry failures do
-not change application requests. Server routing, ingestion limits and dashboard
-configuration belong to Vault.
+not change application requests. Leave the URL unset to keep telemetry disabled in local builds.

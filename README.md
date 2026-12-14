@@ -24,7 +24,7 @@ A Kotlin and React application for creating short links, managing them in an acc
 
 | Layer | Technology |
 | --- | --- |
-| Backend | Kotlin 2.3, Java 25, Spring Boot 4, Spring Security |
+| Backend | Kotlin 2.4.21, Java 25, Spring Boot 4.1.2, Spring Security |
 | Database | MongoDB 7 |
 | Frontend | React 19, TypeScript, Vite |
 | Tests | JUnit/Spring tests, Vitest, Testing Library, Playwright |
@@ -57,7 +57,9 @@ need their own configuration; see the backend setup for optional services.
 
 ## Develop modules directly
 
-Use JDK 25 for the backend and Node.js 20.19+ or 22.12+ with npm for Vite 8.
+Use JDK 25 for the backend and Node.js 22.22.2 or newer with npm for the frontend. CI and Docker use Node.js 26.
+
+The root Compose stack publishes MongoDB on port `27017`. If you start MongoDB from `backend/` instead, use port `27018` by default. Set `MONGODB_URI` in `backend/.env.local` to match the database you started.
 
 ```bash
 # Terminal 1, from backend/:
@@ -95,8 +97,7 @@ npm run build
 ```
 
 Playwright checks use `npm run test:e2e` from `frontend/` with the expected local
-services available. Production deployment, secrets and server operations are
-managed in the private Vault repository.
+services available. See the [browser test instructions](frontend/README.md#testing).
 
 ## CI notification evidence
 
@@ -104,7 +105,7 @@ Completed source workflows publish structured results through
 `.github/workflows/monitoring-inbox.yml` using short-lived GitHub workload identity.
 No Google or Telegram credential is needed. Operational notification policy is
 managed separately; ordinary successful CI runs do not send Telegram messages.
-Build and test eligibility is unchanged.
+The [build workflow](.github/workflows/dev-branch-pr-deployment-pipeline.yml) checks pull requests to `development` and pushes to `development` and `master`.
 
 ## Licensing
 

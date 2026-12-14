@@ -5,7 +5,7 @@
   <p>
     <a href="https://t.me/zufarexplained">💬 Community</a> ·
     <a href="https://zuf.uk/">🚀 Live Demo</a> ·
-    <a href="https://github.com/Sunagatov/URL-Shortener/issues?q=is%3Aopen+label%3A%22good+first+issue%22">🟢 Good First Issues</a> ·
+    <a href="#-contributing">🤝 Contributing</a> ·
     <a href="https://github.com/Sunagatov/URL-Shortener/issues">🐛 Issues</a>
   </p>
 
@@ -29,9 +29,8 @@ and the database's real build timestamp. The reader closes during shutdown.
 
 The Docker build accepts `GEOIP_DB_URL` and `GEOIP_DB_SHA256` for a checksum-pinned
 DB-IP City Lite snapshot; a failed download or digest check fails the build.
-Vault owns the production snapshot, deployment and refresh procedure. DB-IP Lite
-has reduced accuracy and coverage and uses CC BY 4.0; pages displaying location
-results include DB-IP attribution. Previously missing locations are not reconstructed.
+DB-IP Lite has reduced accuracy and coverage. Pages displaying location
+results include attribution under CC BY 4.0. Previously missing locations are not reconstructed.
 
 **📋 Prerequisites:** Java 25, the checked-in Gradle wrapper, MongoDB 7+, Docker Desktop
 
@@ -44,7 +43,7 @@ cd backend
 
 # 3. 🔧 Fill in your local credentials
 cp .env.example .env.local
-# edit JWT_SECRET and MONGODB_URI in .env.local
+# Set JWT_SECRET and point MONGODB_URI at your local MongoDB instance.
 ```
 
 > ⚠️ **Never commit real credentials.** `.env.example` is a tracked sample. `.env.local` is ignored and auto-imported for local startup.
@@ -58,7 +57,9 @@ cp .env.example .env.local
 docker compose up -d mongo
 ```
 
-Then run the app from IntelliJ or terminal:
+This [Compose file](docker-compose.yml) publishes MongoDB on `127.0.0.1:27018` by default.
+Set `MONGODB_URI=mongodb://127.0.0.1:27018` in `.env.local` unless you changed
+`MONGODB_HOST_PORT`. Start the app from IntelliJ or the terminal.
 
 ```bash
 ./gradlew bootRun
@@ -76,21 +77,19 @@ Docker also reads `.env.local` for local secrets and app config. Edit `.env.loca
 docker compose up -d --build
 ```
 
-From the monorepo root, use:
-
-```bash
-docker compose up -d --build
-```
-
-**Production:**
-```bash
-# Fill in .env.prod, then:
-docker compose -f docker-compose.prod.yml up -d --build
-```
+For the frontend, backend and database together, follow the
+[root Compose instructions](../README.md#start-the-local-stack). Stop the
+backend-only stack first so that the two API containers do not compete for port 8080.
 
 ---
 
-**🧪 Run the tests:**
+**🧪 Run the tests**
+
+Run the following command from `backend/`. The integration tests gated by
+`URL_SHORTENER_TEST_MONGO_URI` also need a disposable MongoDB instance.
+See the [CI workflow](../.github/workflows/dev-branch-pr-deployment-pipeline.yml)
+for the isolated test setup.
+
 ```bash
 ./gradlew test
 ```
@@ -102,7 +101,7 @@ docker compose -f docker-compose.prod.yml up -d --build
 See [Authentication security lifecycle](docs/features/auth-security-lifecycle.md)
 for password-hash compatibility, one-use emailed recovery, session revocation,
 Google linking/PKCE, atomic account updates and verification attempt limits.
-Production SMTP and reset-link configuration are managed in Vault.
+Use a test mailbox and a local frontend URL when testing password recovery.
 
 ## 🤔 What is this?
 
@@ -121,7 +120,7 @@ URL Shortener Backend is a REST API that generates short URLs from long ones, ha
 | 🔐 Auth | JWT (access + refresh tokens) |
 | ⚡ Caching | Caffeine (1 hour TTL) |
 | 🚦 Rate Limiting | Custom filter (100 req/min per IP) |
-| 🧪 Testing | JUnit 5, Spring Boot Test, Mockito |
+| 🧪 Testing | JUnit Jupiter, Spring Boot Test, Mockito |
 | 📝 API Docs | OpenAPI 3 (Scalar) |
 | 🚢 Deployment | Docker (multi-stage build) |
 
@@ -162,7 +161,7 @@ src/main/kotlin/com/zufar/urlshortener/
 | Variable | Required | Description |
 |---|---|---|
 | `JWT_SECRET` | ✅ | Secret key for JWT signing (min 256 bits) |
-| `MONGODB_URI` | ✅ | MongoDB connection string |
+| `MONGODB_URI` | ❌ | Defaults to `mongodb://localhost:27018` for a host process. Compose uses its internal MongoDB service. |
 | `MONGODB_DATABASE_NAME` | ❌ | Optional. Defaults to `urlshortener`. Legacy `MONGODB_DATABASE` is also supported. |
 | `SERVER_BASE_URL` | ❌ | Defaults to `http://localhost:8080` |
 | `SERVER_PORT` | ❌ | Defaults to `8080` |
@@ -268,8 +267,8 @@ If runtime log-level control is enabled in another environment via the Actuator 
 | 🎯 Situation | 🚀 Action |
 |---|---|
 | 🐛 Found a bug | [Open an issue](https://github.com/Sunagatov/URL-Shortener/issues/new) with the `bug` label |
-| 💡 Want a feature | Start a [Discussion](https://github.com/Sunagatov/URL-Shortener/discussions) first |
-| 👨💻 Ready to code | Pick a [`good first issue`](https://github.com/Sunagatov/URL-Shortener/issues?q=is%3Aopen+label%3A%22good+first+issue%22), comment "I'm on it" |
+| 💡 Want a feature | [Propose a feature](https://github.com/Sunagatov/URL-Shortener/issues/new) with a use case |
+| 👨💻 Ready to code | Browse [open issues](https://github.com/Sunagatov/URL-Shortener/issues) and agree on scope first |
 | 🔧 Big change | Comment on the issue before writing code — tickets may have hidden constraints |
 
 ---
@@ -283,7 +282,7 @@ If runtime log-level control is enabled in another environment via the Actuator 
 ## 📞 Contact
 
 - 💬 **Telegram community:** [Zufar Explained IT](https://t.me/zufarexplained)
-- 👤 **Personal Telegram:** [@lucky_1uck](https://web.telegram.org/k/#@lucky_1uck)
+- 👤 **Personal Telegram:** [@lucky_1uck](https://t.me/lucky_1uck)
 - 📧 **Email:** [zufar.sunagatov@gmail.com](mailto:zufar.sunagatov@gmail.com)
 - 🐛 **Issues:** [GitHub Issues](https://github.com/Sunagatov/URL-Shortener/issues)
 
