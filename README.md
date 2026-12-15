@@ -1,16 +1,33 @@
-# URL Shortener
+<div align="center">
+  <h1>URL Shortener</h1>
+  <p><strong>🔗 Create short links, set expiry dates and track visits from your account.</strong></p>
+  <p>
+    <a href="https://zuf.uk/">🌐 Open zuf.uk</a> ·
+    <a href="#start-the-local-stack">🚀 Local setup</a> ·
+    <a href="#checks">🧪 Checks</a> ·
+    <a href="#container-images">📦 Images</a> ·
+    <a href="CHANGELOG.md">📋 Changelog</a>
+  </p>
+  <p>
+    <a href="backend/build.gradle.kts"><img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-6941A5?style=flat-square"></a>
+    <a href="frontend/package.json"><img alt="React" src="https://img.shields.io/badge/React-245CA6?style=flat-square"></a>
+  </p>
+  <p>
+    <a href="https://buymeacoffee.com/lucky_1uck">
+      <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
+    </a>
+  </p>
+</div>
 
-A Kotlin and React application for creating short links, managing them in an account and inspecting usage analytics.
+## 🧭 Follow a short link
 
-[Changelog](CHANGELOG.md)
+| Stage | What to try | Where to look |
+| --- | --- | --- |
+| Create | Submit a long URL and choose an optional alias. | [React client](frontend/README.md) |
+| Open | Follow the short URL in a new browser session. Some links show a confirmation page before redirecting. | [Spring Boot API](backend/README.md) |
+| Review | Sign in to inspect your saved links and visit statistics. | [Account interface](frontend/src) |
 
-<p>
-  <a href="https://buymeacoffee.com/lucky_1uck">
-    <img src="https://img.shields.io/badge/Support_the_project-FFDD00?style=for-the-badge&amp;logo=buymeacoffee&amp;logoColor=black" alt="Support the project" width="260" height="40">
-  </a>
-</p>
-
-[Create a short link at zuf.uk](https://zuf.uk/) · [Frontend](frontend) · [Backend](backend) · [Python API tests and compatibility notes](https://github.com/Sunagatov/URL-Shortener-QA#compatibility)
+Running the separate Python suite? Read its [compatibility notes](https://github.com/Sunagatov/URL-Shortener-QA#compatibility) before interpreting redirect failures.
 
 ## Features
 
@@ -28,6 +45,21 @@ A Kotlin and React application for creating short links, managing them in an acc
 | Database | MongoDB 7 |
 | Frontend | React 19, TypeScript, Vite |
 | Tests | JUnit/Spring tests, Vitest, Testing Library, Playwright |
+
+<a name="container-images"></a>
+
+## 📦 Linux AMD64 images
+
+The [v2026.12.15 release](https://github.com/Sunagatov/URL-Shortener/releases/tag/v2026.12.15) includes an `images.lock.json` file with the exact source revision and image digests.
+
+```sh
+docker pull ghcr.io/sunagatov/url-shortener-backend:2026.12.15
+docker pull ghcr.io/sunagatov/url-shortener-frontend:2026.12.15
+```
+
+The prebuilt client expects the API at `http://localhost:8080`. Follow the [backend guide](backend/README.md) for MongoDB and the signing secret. For a different origin, rebuild the [client](frontend/README.md) with `VITE_BACKEND_REST_API_URL`.
+
+**GitHub Packages** · [url-shortener-backend](https://github.com/users/Sunagatov/packages/container/package/url-shortener-backend) · [url-shortener-frontend](https://github.com/users/Sunagatov/packages/container/package/url-shortener-frontend)
 
 ## Start the local stack
 
