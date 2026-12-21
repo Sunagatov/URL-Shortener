@@ -53,7 +53,7 @@ class GeoLookupService(
             return null
         }
         return try {
-            DatabaseReader.Builder(file).build()
+            file.inputStream().use { DatabaseReader.Builder(it).build() }
         } catch (e: Exception) {
             log.warn("Failed to load GeoIP database: {}. Geo lookup disabled.", e.message)
             null

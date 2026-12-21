@@ -14,7 +14,8 @@ import java.util.concurrent.ThreadPoolExecutor
 data class AnalyticsTrackingProperties(
     @field:Min(1) val workers: Int = 2,
     @field:Min(0) val queueCapacity: Int = 100,
-    @field:Min(1) val eventsPerMinute: Long = 60
+    @field:Min(1) val eventsPerMinute: Long = 60,
+    val excludedHashes: Set<String> = emptySet()
 )
 
 @Configuration

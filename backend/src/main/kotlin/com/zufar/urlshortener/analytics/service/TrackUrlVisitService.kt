@@ -22,6 +22,7 @@ class TrackUrlVisitService(
 ) : UrlVisitTracker {
 
     private val log = LoggerFactory.getLogger(TrackUrlVisitService::class.java)
+    private val excludedHashes = properties.excludedHashes
     private val budget = Bucket.builder().addLimit(
         Bandwidth.builder().capacity(properties.eventsPerMinute)
             .refillIntervally(properties.eventsPerMinute, Duration.ofMinutes(1)).build()
@@ -30,6 +31,7 @@ class TrackUrlVisitService(
     private val writeFailed = meterRegistry.counter("analytics.tracking.write.failed")
 
     override fun track(command: UrlVisitTrackingCommand) {
+        if (command.urlHash in excludedHashes) return
         if (!budget.tryConsume(1)) {
             dropped.increment()
             return

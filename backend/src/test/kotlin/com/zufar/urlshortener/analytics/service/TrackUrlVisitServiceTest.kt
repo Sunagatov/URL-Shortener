@@ -21,6 +21,16 @@ class TrackUrlVisitServiceTest {
     private val metrics = SimpleMeterRegistry()
 
     @Test
+    fun `synthetic aliases do not consume the tracking budget`() {
+        val service = TrackUrlVisitService(writer, TaskExecutor(Runnable::run),
+            AnalyticsTrackingProperties(eventsPerMinute = 1, excludedHashes = setOf("probe")), metrics)
+        service.track(command.copy(urlHash = "probe"))
+        verifyNoInteractions(writer)
+        service.track(command)
+        verify(writer).enrichAndPersist(command)
+    }
+
+    @Test
     fun `tracking budget is consumed before tasks are enqueued`() {
         val tasks = mutableListOf<Runnable>()
         val service = TrackUrlVisitService(writer, TaskExecutor { tasks.add(it) },
