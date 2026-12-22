@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.data.domain.PageRequest
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import java.time.Clock
 import java.time.Instant
@@ -156,6 +157,12 @@ class UrlManagementService(
     fun ensureSafeRedirectDestination(urlMapping: UrlMapping) {
         try {
             urlValidator.validateUrl(urlMapping.originalUrl)
+        } catch (_: DestinationLookupFailed) {
+            // Refuse this redirect. A resolver outage says nothing about the stored URL.
+            throw ApplicationException(
+                HttpStatus.SERVICE_UNAVAILABLE, "DESTINATION_UNAVAILABLE",
+                "Destination unavailable. Please try again later.", retryAfterSeconds = 30
+            )
         } catch (ex: ApplicationException) {
             // The redirect snapshot may predate a destination edit, a click or
             // deletion. Never replace the document or disable a newer URL.

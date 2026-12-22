@@ -10,9 +10,13 @@ import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
 import org.mockito.junit.jupiter.MockitoExtension
 import org.mockito.kotlin.any
+import org.mockito.kotlin.verifyNoInteractions
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.springframework.http.HttpStatus
 import org.springframework.security.access.AccessDeniedException
+import java.net.InetAddress
+import java.net.UnknownHostException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -69,6 +73,27 @@ class UrlAccessServiceTest {
         )
         verify(urlRepository, org.mockito.kotlin.never()).save(any<UrlMapping>())
         assertEquals("URL_NOT_FOUND", ex.code)
+    }
+
+    @Test
+    fun `a failed or empty DNS lookup blocks this redirect and the next request revalidates`() {
+        var attempt = 0
+        urlValidator = UrlValidator("https://zuf.uk", hostResolver = HostResolver {
+            when (++attempt) {
+                1 -> throw UnknownHostException()
+                2 -> emptyList()
+                else -> listOf(InetAddress.getByName("93.184.216.34"))
+            }
+        })
+        val urlMapping = mapping(expirationDate = Instant.parse("2024-01-02T10:15:30Z"))
+        repeat(2) {
+            val error = assertThrows<ApplicationException> { service.ensureSafeRedirectDestination(urlMapping) }
+            assertEquals(HttpStatus.SERVICE_UNAVAILABLE, error.status)
+            assertEquals("DESTINATION_UNAVAILABLE", error.code)
+        }
+        service.ensureSafeRedirectDestination(urlMapping)
+        assertEquals(3, attempt)
+        verifyNoInteractions(urlRepository)
     }
 
     @Test

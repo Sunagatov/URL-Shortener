@@ -71,6 +71,8 @@ Browser redirects to https://www.example.com
 - No authentication required (public endpoint)
 - Rate limiting applied through the `public_redirect` policy
 - `X-Forwarded-For` is trusted only when the direct peer matches `RATE_LIMIT_TRUSTED_PROXIES`
+- A failed or empty DNS lookup blocks the redirect with HTTP 503. The next request checks the destination again.
+- A destination that resolves to a prohibited address still disables the mapping and returns HTTP 404.
 - URL validation on creation prevents malicious URLs
 - Logging of IP and User-Agent for analytics
 

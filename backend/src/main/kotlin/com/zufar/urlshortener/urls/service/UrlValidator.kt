@@ -2,6 +2,7 @@ package com.zufar.urlshortener.urls.service
 
 import com.zufar.urlshortener.shared.exception.ApplicationException
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Component
 import org.springframework.stereotype.Service
 import java.net.Inet4Address
@@ -9,9 +10,14 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetAddress.getAllByName
 import java.net.URI
+import java.net.UnknownHostException
 
 private const val MAX_ALLOWED_URL_LENGTH = 2048
 private const val INVALID_URL_REQUEST_CODE = "INVALID_URL_REQUEST"
+
+internal class DestinationLookupFailed : ApplicationException(
+    HttpStatus.BAD_REQUEST, INVALID_URL_REQUEST_CODE, "Destination host could not be resolved."
+)
 
 @Service
 class UrlValidator(
@@ -55,12 +61,12 @@ class UrlValidator(
             return false
         }
 
-        val addresses = runCatching { hostResolver.resolve(host) }
-            .getOrElse { return false }
-
-        if (addresses.isEmpty()) {
-            return false
+        val addresses = try {
+            hostResolver.resolve(host)
+        } catch (_: UnknownHostException) {
+            throw DestinationLookupFailed()
         }
+        if (addresses.isEmpty()) throw DestinationLookupFailed()
 
         return addresses.none(::isBlockedResolvedAddress)
     }
