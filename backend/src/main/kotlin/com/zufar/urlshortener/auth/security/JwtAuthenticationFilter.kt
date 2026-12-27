@@ -45,7 +45,7 @@ class JwtAuthenticationFilter(
                     val authentication = UsernamePasswordAuthenticationToken(userDetails, null, userDetails.authorities)
                     authentication.details = WebAuthenticationDetailsSource().buildDetails(request)
                     SecurityContextHolder.getContext().authentication = authentication
-                    val internalUserId = (userDetails as? UserDetailsWithTokenVersion)?.userId
+                    val internalUserId = currentUser.userId
                     if (!internalUserId.isNullOrBlank()) {
                         MDC.put("userId", internalUserId)
                         request.setAttribute(AUTHENTICATED_USER_ID_ATTRIBUTE, internalUserId)

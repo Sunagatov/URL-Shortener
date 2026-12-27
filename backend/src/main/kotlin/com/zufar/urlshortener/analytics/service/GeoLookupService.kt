@@ -25,7 +25,7 @@ class GeoLookupService(
 
     init {
         registry.gauge("analytics.geoip.database.available", this) { if (it.reader == null) 0.0 else 1.0 }
-        registry.gauge("analytics.geoip.database.build.epoch.seconds", this) { it.reader?.metadata?.buildEpoch()?.toDouble() ?: 0.0 }
+        registry.gauge("analytics.geoip.database.build.epoch.seconds", this) { it.reader?.metadata()?.buildEpoch()?.toDouble() ?: 0.0 }
     }
 
     @PreDestroy
@@ -38,8 +38,8 @@ class GeoLookupService(
             val address = InetAddress.getByName(ip)
             val response = reader.city(address)
             GeoInfo(
-                countryCode = response.country?.isoCode,
-                city = response.city?.name
+                countryCode = response.country()?.isoCode(),
+                city = response.city()?.name()
             )
         } catch (_: Exception) {
             GeoInfo(null, null)

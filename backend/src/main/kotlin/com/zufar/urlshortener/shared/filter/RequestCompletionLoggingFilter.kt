@@ -60,7 +60,7 @@ class RequestCompletionLoggingFilter(
         val path = resolvePath(request)
         val status = response.status
         val authenticated = isAuthenticated(request)
-        val args = arrayOf(
+        val args = arrayOf<Any>(
             request.method,
             path,
             status,
