@@ -15,6 +15,7 @@ import org.mockito.kotlin.mock
 import org.mockito.kotlin.whenever
 import org.springframework.data.domain.PageImpl
 import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -57,7 +58,7 @@ class PageableUrlMappingsProviderTest {
     @Test
     fun `getUrlMappingsPage returns only active non-expired mappings`() {
         val hashes = listOf("abc11111", "abc22222")
-        val pageable = PageRequest.of(0, 10)
+        val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt", "urlHash"))
         val activeMappings = hashes.map { mapping(it, Instant.now().plusSeconds(864000)) }
 
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
@@ -72,7 +73,7 @@ class PageableUrlMappingsProviderTest {
 
     @Test
     fun `getUrlMappingsPage does not return expired mappings`() {
-        val pageable = PageRequest.of(0, 10)
+        val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.DESC, "createdAt", "urlHash"))
 
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
         whenever(urlRepository.findAllByUserIdAndExpirationDateAfter(eq("user-123"), any(), eq(pageable)))
@@ -86,7 +87,7 @@ class PageableUrlMappingsProviderTest {
 
     @Test
     fun `getUrlMappingsPage passes correct pagination parameters`() {
-        val pageable = PageRequest.of(2, 5)
+        val pageable = PageRequest.of(2, 5, Sort.by(Sort.Direction.DESC, "createdAt", "urlHash"))
 
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
         whenever(urlRepository.findAllByUserIdAndExpirationDateAfter(eq("user-123"), any(), eq(pageable)))

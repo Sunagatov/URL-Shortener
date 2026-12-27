@@ -9,6 +9,11 @@ import org.springframework.data.mongodb.repository.Update
 import java.time.Instant
 import java.util.Optional
 
+// Aliases may be reused. Match the exact owned link seen during authorization.
+private const val OWNED_ACTIVE_LINK =
+    "{'_id': ?#{[0].urlHash}, 'userId': {'\$eq': ?#{[0].userId}, '\$ne': null}, " +
+    "'createdAt': ?#{[0].createdAt}, 'expirationDate': {'\$gt': ?1}, 'disabled': {'\$ne': true}}"
+
 interface UrlRepository : MongoRepository<UrlMapping, String> {
 
     @Query("{'_id': ?0}")
@@ -23,11 +28,21 @@ interface UrlRepository : MongoRepository<UrlMapping, String> {
     @Update("{'\$set': {'safetyInterstitialRequired': true, 'safetyInterstitialReason': 'abuse_reported'}}")
     fun requireSafetyInterstitial(urlHash: String): Long
 
-    @Query("{'_id': ?0, 'disabled': {'\$ne': true}}")
-    @Update(pipeline = ["{'\$set': {'originalUrl': ?1, 'targetHost': ?2, " +
-        "'safetyInterstitialRequired': {'\$cond': [{'\$eq': ['\$safetyInterstitialReason', 'abuse_reported']}, true, ?3]}, " +
-        "'safetyInterstitialReason': {'\$cond': [{'\$eq': ['\$safetyInterstitialReason', 'abuse_reported']}, 'abuse_reported', ?4]}}}"])
-    fun updateDestination(urlHash: String, originalUrl: String, targetHost: String?, requiresWarning: Boolean, warningReason: String?): Long
+    @Query(value = OWNED_ACTIVE_LINK, delete = true)
+    fun deleteOwnedActive(mapping: UrlMapping, now: Instant): Long
+
+    @Query(OWNED_ACTIVE_LINK)
+    @Update(pipeline = ["{'\$set': {'originalUrl': ?2, 'targetHost': ?3, " +
+        "'safetyInterstitialRequired': {'\$cond': [{'\$eq': ['\$safetyInterstitialReason', 'abuse_reported']}, true, ?4]}, " +
+        "'safetyInterstitialReason': {'\$cond': [{'\$eq': ['\$safetyInterstitialReason', 'abuse_reported']}, 'abuse_reported', ?5]}}}"])
+    fun updateDestination(
+        mapping: UrlMapping,
+        now: Instant,
+        originalUrl: String,
+        targetHost: String?,
+        requiresWarning: Boolean,
+        warningReason: String?
+    ): Long
 
     fun findByUrlHash(urlHash: String): Optional<UrlMapping>
 

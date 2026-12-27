@@ -48,10 +48,10 @@ class UrlUpdateTest {
         val canonical = "https://xn--bcher-kva.de/a?x=%2F#Part"
         whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(mapping), Optional.of(mapping.copy(originalUrl = canonical)))
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
-        whenever(urlRepository.updateDestination("abc12345", canonical, "xn--bcher-kva.de", true, "suspicious_destination")).thenReturn(1)
+        whenever(urlRepository.updateDestination(mapping, clock.instant(), canonical, "xn--bcher-kva.de", true, "suspicious_destination")).thenReturn(1)
         val result = service().updateOriginalUrl("abc12345", "HTTPS://BÜCHER.de/a?x=%2F#Part")
         assertEquals(canonical, result.originalUrl)
-        verify(urlRepository).updateDestination("abc12345", canonical, "xn--bcher-kva.de", true, "suspicious_destination")
+        verify(urlRepository).updateDestination(mapping, clock.instant(), canonical, "xn--bcher-kva.de", true, "suspicious_destination")
     }
 
     @Test
@@ -59,12 +59,12 @@ class UrlUpdateTest {
         val mapping = activeMapping()
         whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(mapping), Optional.of(mapping.copy(originalUrl = "https://new-url.com")))
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
-        whenever(urlRepository.updateDestination("abc12345", "https://new-url.com", "new-url.com", false, null)).thenReturn(1)
+        whenever(urlRepository.updateDestination(mapping, clock.instant(), "https://new-url.com", "new-url.com", false, null)).thenReturn(1)
 
         val result = service().updateOriginalUrl("abc12345", "https://new-url.com")
 
         assertEquals("https://new-url.com", result.originalUrl)
-        verify(urlRepository).updateDestination("abc12345", "https://new-url.com", "new-url.com", false, null)
+        verify(urlRepository).updateDestination(mapping, clock.instant(), "https://new-url.com", "new-url.com", false, null)
     }
 
     @Test
@@ -73,13 +73,13 @@ class UrlUpdateTest {
         whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(mapping), Optional.of(mapping.copy(
             originalUrl = "https://93.184.216.34/login", safetyInterstitialRequired = true, safetyInterstitialReason = "ip_destination")))
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
-        whenever(urlRepository.updateDestination("abc12345", "https://93.184.216.34/login", "93.184.216.34", true, "ip_destination")).thenReturn(1)
+        whenever(urlRepository.updateDestination(mapping, clock.instant(), "https://93.184.216.34/login", "93.184.216.34", true, "ip_destination")).thenReturn(1)
 
         val result = service().updateOriginalUrl("abc12345", "https://93.184.216.34/login")
 
         assertEquals(true, result.safetyInterstitialRequired)
         assertEquals("ip_destination", result.safetyInterstitialReason)
-        verify(urlRepository).updateDestination("abc12345", "https://93.184.216.34/login", "93.184.216.34", true, "ip_destination")
+        verify(urlRepository).updateDestination(mapping, clock.instant(), "https://93.184.216.34/login", "93.184.216.34", true, "ip_destination")
     }
 
     @Test
@@ -91,13 +91,13 @@ class UrlUpdateTest {
         whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(mapping), Optional.of(mapping.copy(
             originalUrl = "https://example.org", safetyInterstitialRequired = false, safetyInterstitialReason = null)))
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
-        whenever(urlRepository.updateDestination("abc12345", "https://example.org", "example.org", false, null)).thenReturn(1)
+        whenever(urlRepository.updateDestination(mapping, clock.instant(), "https://example.org", "example.org", false, null)).thenReturn(1)
 
         val result = service().updateOriginalUrl("abc12345", "https://example.org")
 
         assertEquals(false, result.safetyInterstitialRequired)
         assertEquals(null, result.safetyInterstitialReason)
-        verify(urlRepository).updateDestination("abc12345", "https://example.org", "example.org", false, null)
+        verify(urlRepository).updateDestination(mapping, clock.instant(), "https://example.org", "example.org", false, null)
     }
 
     @Test
@@ -105,7 +105,7 @@ class UrlUpdateTest {
         val mapping = activeMapping()
         whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(mapping), Optional.of(mapping.copy(originalUrl = "https://new-url.com")))
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
-        whenever(urlRepository.updateDestination("abc12345", "https://new-url.com", "new-url.com", false, null)).thenReturn(1)
+        whenever(urlRepository.updateDestination(mapping, clock.instant(), "https://new-url.com", "new-url.com", false, null)).thenReturn(1)
 
         val result = service().updateOriginalUrl("abc12345", "  https://new-url.com  ")
 
@@ -118,6 +118,30 @@ class UrlUpdateTest {
         whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(mapping))
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
         assertEquals("https://example.com", service().updateOriginalUrl("abc12345", "https://example.com").originalUrl)
+    }
+
+    @Test
+    fun `an alias reassigned during an edit never returns the new owner's data`() {
+        val mapping = activeMapping()
+        whenever(urlRepository.findByUrlHash(mapping.urlHash))
+            .thenReturn(Optional.of(mapping), Optional.of(mapping.copy(userId = "another-owner")))
+        whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
+
+        assertThrows<AccessDeniedException> {
+            service().updateOriginalUrl(mapping.urlHash, mapping.originalUrl)
+        }
+    }
+
+    @Test
+    fun `a lost edit is not reported as a successful update`() {
+        val mapping = activeMapping()
+        whenever(urlRepository.findByUrlHash(mapping.urlHash)).thenReturn(Optional.of(mapping))
+        whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
+
+        val error = assertThrows<com.zufar.urlshortener.shared.exception.ApplicationException> {
+            service().updateOriginalUrl(mapping.urlHash, "https://new-url.com")
+        }
+        assertEquals("URL_CHANGED", error.code)
     }
 
     @Test

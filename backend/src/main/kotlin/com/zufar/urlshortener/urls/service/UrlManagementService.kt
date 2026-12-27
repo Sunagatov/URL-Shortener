@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.dao.DuplicateKeyException
 import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import java.time.Clock
@@ -109,7 +110,7 @@ class UrlManagementService(
     fun getUserUrlMappings(page: Int, size: Int): UrlMappingPageDto {
         validatePageRequest(page, size)
 
-        val pageable = PageRequest.of(page, size)
+        val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt", "urlHash"))
         val userId = authenticatedUserIdProvider.requireAuthenticatedUserId()
         val now = Instant.now(clock)
         val mappingsPage = urlRepository.findAllByUserIdAndExpirationDateAfter(userId, now, pageable)
@@ -127,14 +128,20 @@ class UrlManagementService(
         val trimmedUrl = UrlDestinationNormalizer.normalize(newOriginalUrl.trim())
         urlValidator.validateUrl(trimmedUrl)
         val urlMapping = urlMappingAccessService.getOwnedActiveUrlMapping(urlHash, ACCESS_URL_MAPPING_DENIED_MESSAGE)
-        urlCreationProtectionService.reserveDestinationChange(urlMapping.targetHost ?: urlCreationProtectionService.targetHost(urlMapping.originalUrl), trimmedUrl, clock.instant())
+        val previousHost = urlMapping.targetHost ?: urlCreationProtectionService.targetHost(urlMapping.originalUrl)
+        urlCreationProtectionService.reserveDestinationChange(previousHost, trimmedUrl, clock.instant())
         val interstitial = urlCreationProtectionService.classifySafetyInterstitial(trimmedUrl, urlMapping.userId)
-        urlRepository.updateDestination(urlHash, trimmedUrl, urlCreationProtectionService.targetHost(trimmedUrl),
-            interstitial.required, interstitial.reason)
-        // A no-op PUT has modifiedCount=0 too. Reload to distinguish an unchanged
-        // active link from a concurrent disable/delete, without overwriting state.
-        val updated = urlMappingAccessService.getActiveUrlMapping(urlHash)
+        urlRepository.updateDestination(
+            urlMapping, clock.instant(), trimmedUrl, urlCreationProtectionService.targetHost(trimmedUrl),
+            interstitial.required, interstitial.reason
+        )
         urlMappingAccessService.evictUrlMapping(urlHash)
+        // Mongo also reports zero changes for an idempotent PUT. Verify the actual
+        // outcome, including ownership, before returning or auditing success.
+        val updated = urlMappingAccessService.getOwnedActiveUrlMapping(urlHash, ACCESS_URL_MAPPING_DENIED_MESSAGE)
+        if (updated.createdAt != urlMapping.createdAt || updated.originalUrl != trimmedUrl) {
+            throw ApplicationException.conflict("URL_CHANGED", "This link changed. Reload it before editing.")
+        }
         log.info("short_url_updated urlHash={} targetHost={}", urlHash, LogSanitizer.safeUrlHost(trimmedUrl))
         auditLogService.record("short_url_updated", "success", urlMapping.userId, urlHash, trimmedUrl)
         return UrlMappingDto.fromEntity(updated)

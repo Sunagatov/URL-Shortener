@@ -65,19 +65,39 @@ class MongoAbuseControlsIntegrationTest {
     }
 
     @Test
+    fun `owner writes cannot change a reused alias or an inactive link`() {
+        val repository = MongoRepositoryFactory(mongo).getRepository(UrlRepository::class.java)
+        val original = mapping()
+        for (replacement in listOf(
+            original.copy(userId = "different-owner"),
+            original.copy(createdAt = now.plusSeconds(1)),
+            original.copy(expirationDate = now),
+            original.copy(disabled = true)
+        )) {
+            mongo.save(replacement)
+            assertEquals(0L, repository.updateDestination(original, now, "https://other.example", "other.example", false, null))
+            assertEquals(0L, repository.deleteOwnedActive(original, now))
+            assertEquals(replacement, repository.findById(original.urlHash).orElseThrow())
+        }
+        mongo.save(original)
+        assertEquals(1L, repository.deleteOwnedActive(original, now))
+        assertFalse(repository.existsById(original.urlHash))
+    }
+
+    @Test
     fun `destination updates preserve moderation warnings and do not resurrect disabled links`() {
         val repository = MongoRepositoryFactory(mongo).getRepository(UrlRepository::class.java)
         mongo.insert(mapping().copy(safetyInterstitialRequired = true, safetyInterstitialReason = "abuse_reported"))
-        assertEquals(1L, repository.updateDestination("abc12345", "https://other.example/path", "other.example", false, null))
+        assertEquals(1L, repository.updateDestination(mapping(), now, "https://other.example/path", "other.example", false, null))
         val updated = repository.findById("abc12345").orElseThrow()
         assertEquals("https://other.example/path", updated.originalUrl)
         assertEquals(29, updated.clickCount)
         assertTrue(updated.safetyInterstitialRequired)
         assertEquals("abuse_reported", updated.safetyInterstitialReason)
-        assertEquals(0L, repository.updateDestination("abc12345", "https://other.example/path", "other.example", false, null))
+        assertEquals(0L, repository.updateDestination(mapping(), now, "https://other.example/path", "other.example", false, null))
 
         mongo.save(updated.copy(disabled = true, disabledReason = "moderator"))
-        assertEquals(0L, repository.updateDestination("abc12345", "https://bypass.example", "bypass.example", false, null))
+        assertEquals(0L, repository.updateDestination(mapping(), now, "https://bypass.example", "bypass.example", false, null))
         assertEquals(0L, repository.requireSafetyInterstitial("abc12345"))
         assertEquals("moderator", repository.findById("abc12345").orElseThrow().disabledReason)
     }
@@ -86,7 +106,7 @@ class MongoAbuseControlsIntegrationTest {
     fun `ordinary destination changes can clear obsolete destination warnings`() {
         val repository = MongoRepositoryFactory(mongo).getRepository(UrlRepository::class.java)
         mongo.insert(mapping().copy(safetyInterstitialRequired = true, safetyInterstitialReason = "http_destination"))
-        assertEquals(1L, repository.updateDestination("abc12345", "https://safe.example", "safe.example", false, null))
+        assertEquals(1L, repository.updateDestination(mapping(), now, "https://safe.example", "safe.example", false, null))
         assertFalse(repository.findById("abc12345").orElseThrow().safetyInterstitialRequired)
     }
 
@@ -94,7 +114,7 @@ class MongoAbuseControlsIntegrationTest {
     fun `disabling a link preserves later destination edits counters and warning evidence`() {
         val repository = MongoRepositoryFactory(mongo).getRepository(UrlRepository::class.java)
         mongo.insert(mapping())
-        repository.updateDestination("abc12345", "https://new.example", "new.example", true, "abuse_reported")
+        repository.updateDestination(mapping(), now, "https://new.example", "new.example", true, "abuse_reported")
         UrlVisitCounterService(mongo, java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))
             .incrementVisitCounters("abc12345", true)
 
@@ -113,7 +133,7 @@ class MongoAbuseControlsIntegrationTest {
     fun `invalid redirect snapshot cannot disable a repaired URL or recreate a deleted link`() {
         val repository = MongoRepositoryFactory(mongo).getRepository(UrlRepository::class.java)
         mongo.insert(mapping())
-        repository.updateDestination("abc12345", "https://repaired.example", "repaired.example", false, null)
+        repository.updateDestination(mapping(), now, "https://repaired.example", "repaired.example", false, null)
 
         assertEquals(0L, repository.disableInvalidDestination("abc12345", "https://example.com", now))
         assertFalse(repository.findById("abc12345").orElseThrow().disabled)

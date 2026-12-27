@@ -38,6 +38,8 @@ class UrlDeleterTest {
         whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(urlMapping))
         whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("user-123")
 
+        whenever(urlRepository.deleteOwnedActive(urlMapping, clock.instant())).thenReturn(1)
+
         UrlManagementService(
             urlRepository = urlRepository,
             urlValidator = mock(),
@@ -53,6 +55,6 @@ class UrlDeleterTest {
             expirationReminderPolicy = org.mockito.kotlin.mock()
         ).delete("abc12345")
 
-        verify(urlRepository).deleteById("abc12345")
+        verify(urlRepository).deleteOwnedActive(urlMapping, clock.instant())
     }
 }

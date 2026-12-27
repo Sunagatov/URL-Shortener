@@ -291,6 +291,14 @@ connection, authentication, unhealthy response or unexpected). Logs record categ
 changes without provider messages, addresses or credentials. Liveness remains
 independent of MongoDB.
 
+## Link management consistency
+
+The account list returns unexpired links newest first, using the short code as
+a stable tie-breaker. An edit or deletion must still match the owner and
+creation time of the active mapping that was authorized. A concurrent change
+can return 409 `URL_CHANGED` on edit. Reload the link before deciding whether
+to retry. Saving an unchanged destination remains successful.
+
 ## Concurrent moderation and redirect validation
 
 Disabling a link updates only its moderation fields. It preserves concurrent

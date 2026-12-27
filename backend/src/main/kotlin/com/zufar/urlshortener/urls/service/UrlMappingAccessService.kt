@@ -51,7 +51,9 @@ class UrlMappingAccessService(
     @CacheEvict(cacheNames = [URL_MAPPINGS_CACHE], key = "#urlHash")
     fun deleteOwnedActiveUrlMapping(urlHash: String, accessDeniedMessage: String): UrlMapping {
         val urlMapping = getOwnedActiveUrlMapping(urlHash, accessDeniedMessage)
-        urlRepository.deleteById(urlMapping.urlHash)
+        if (urlRepository.deleteOwnedActive(urlMapping, clock.instant()) == 0L) {
+            throw ApplicationException.notFound(URL_NOT_FOUND_CODE, URL_MAPPING_NOT_FOUND_MESSAGE)
+        }
         return urlMapping
     }
 
