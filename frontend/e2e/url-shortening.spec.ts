@@ -1,13 +1,9 @@
 import { test, expect } from '@playwright/test';
-import { signUpUser, waitForRateLimiter } from './helpers';
+import { signUpUser } from './helpers';
 
 test.describe('URL Shortening Flow', () => {
   test.beforeEach(async ({ page }) => {
-    // Sign up and log in before each test
     await signUpUser(page);
-    
-    // Add delay to respect rate limiter
-    await waitForRateLimiter(page, 2000);
   });
 
   test('should display URL shortening form on home page', async ({ page }) => {

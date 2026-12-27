@@ -67,6 +67,8 @@ export const LayoutHeader = ({
                 onClick={onToggleUserMenu}
                 className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[color:var(--border-strong)] bg-[var(--surface-hover)] transition duration-200 hover:border-[color:var(--accent-border)] hover:bg-[var(--surface-hover)] md:h-auto md:w-auto md:gap-2 md:px-3 md:py-2"
                 aria-label="Open account menu"
+                aria-expanded={isUserMenuOpen}
+                aria-controls="account-menu"
               >
                 <div className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-xl border border-[color:var(--avatar-border)] bg-[var(--avatar-bg)]">
                   <span
@@ -91,8 +93,9 @@ export const LayoutHeader = ({
                 <div className="fixed inset-0 z-[70]" aria-hidden onClick={onCloseUserMenu} />
               )}
 
-              {/* Dropdown — always rendered, toggled via opacity/scale */}
               <div
+                id="account-menu"
+                inert={!isUserMenuOpen}
                 className={`fixed right-4 top-[84px] z-[71] w-[min(calc(100vw-2rem),28rem)] origin-top-right rounded-[24px] border border-[color:var(--border)] bg-[color:var(--surface-overlay)] py-2 shadow-[0_24px_50px_rgba(4,10,24,0.42)] backdrop-blur-xl transition-all duration-200 md:absolute md:right-0 md:top-auto md:mt-2 md:w-64 ${
                   isUserMenuOpen
                     ? 'pointer-events-auto scale-100 opacity-100'

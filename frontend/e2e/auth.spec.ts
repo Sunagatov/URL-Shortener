@@ -1,15 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { signOutUser } from './helpers';
-
-// Generate unique email for each test run to avoid conflicts
-const generateUniqueEmail = () => `test.user.${Date.now()}@example.com`;
+import { signOutUser, signUpUser } from './helpers';
 
 test.describe('Authentication Flow', () => {
-  test.beforeEach(async ({ page }) => {
-    // Add delay between tests to respect rate limiter
-    await page.waitForTimeout(1000);
-  });
-
   test('should display sign up page', async ({ page }) => {
     await page.goto('/signup');
     
@@ -32,28 +24,7 @@ test.describe('Authentication Flow', () => {
   });
 
   test('should successfully sign up a new user', async ({ page }) => {
-    await page.goto('/signup');
-    
-    const uniqueEmail = generateUniqueEmail();
-    
-    // Fill in the sign up form using labels
-    await page.getByLabel(/first name/i).fill('Test');
-    await page.getByLabel(/last name/i).fill('User');
-    await page.getByLabel(/email/i).fill(uniqueEmail);
-    await page.getByLabel(/country/i).fill('United States');
-    await page.getByLabel(/age/i).fill('25');
-    await page.getByLabel(/^password$/i).fill('TestPassword123!');
-    
-    // Check the terms checkbox
-    await page.getByRole('checkbox').check();
-    
-    // Submit the form
-    await page.getByRole('button', { name: /create account/i }).click();
-    
-    // Wait for navigation to home/dashboard (with timeout for API call)
-    await page.waitForURL('**/', { timeout: 10000 });
-    
-    // Verify we're on the home page
+    await signUpUser(page);
     await expect(page).toHaveURL(/\/$/);
   });
 
@@ -69,29 +40,10 @@ test.describe('Authentication Flow', () => {
   });
 
   test('should sign in with existing credentials', async ({ page }) => {
-    // First, create a user
-    await page.goto('/signup');
-    const uniqueEmail = generateUniqueEmail();
-    
-    await page.getByLabel(/first name/i).fill('Test');
-    await page.getByLabel(/last name/i).fill('User');
-    await page.getByLabel(/email/i).fill(uniqueEmail);
-    await page.getByLabel(/country/i).fill('United States');
-    await page.getByLabel(/age/i).fill('25');
-    await page.getByLabel(/^password$/i).fill('TestPassword123!');
-    await page.getByRole('checkbox').check();
-    await page.getByRole('button', { name: /create account/i }).click();
-    
-    await page.waitForURL('**/', { timeout: 10000 });
-    
+    const uniqueEmail = await signUpUser(page);
     await signOutUser(page);
-
-    // Navigate to sign in page
     await page.goto('/signin');
-    
-    // Wait a bit to respect rate limiter
-    await page.waitForTimeout(2000);
-    
+
     let releaseProfile = () => {};
     const profileGate = new Promise<void>(resolve => {
       releaseProfile = resolve;

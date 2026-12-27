@@ -36,6 +36,19 @@ describe('account menu sign-out', () => {
     sessionStorage.clear();
   });
 
+  it('prevents focus on invisible account actions while the menu is collapsed', async () => {
+    const user = renderSignedIn();
+    const trigger = screen.getByRole('button', { name: 'Open account menu' });
+    const menu = document.getElementById(trigger.getAttribute('aria-controls')!);
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(menu).toHaveAttribute('inert');
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(menu).not.toHaveAttribute('inert');
+    await user.click(trigger);
+    expect(menu).toHaveAttribute('inert');
+  });
+
   it('returns home and renders the signed-out header after the logout response', async () => {
     let acknowledge!: () => void;
     vi.mocked(httpClient.post).mockImplementation(
