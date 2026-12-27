@@ -28,6 +28,7 @@ class CustomExceptionMappingsTest {
 
         assertEquals(HttpStatus.TOO_MANY_REQUESTS, response.statusCode)
         assertEquals(42, response.body!!.retryAfterSeconds)
+        assertEquals("42", response.headers.getFirst("Retry-After"))
         assertEquals("VERIFICATION_RESEND_TOO_SOON", response.body!!.code)
     }
 

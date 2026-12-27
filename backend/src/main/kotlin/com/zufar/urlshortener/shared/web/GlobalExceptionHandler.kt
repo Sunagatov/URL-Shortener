@@ -1,5 +1,6 @@
 package com.zufar.urlshortener.shared.web
 import com.zufar.urlshortener.shared.exception.ApplicationException
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -8,9 +9,11 @@ import org.springframework.security.access.AccessDeniedException
 import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.security.core.AuthenticationException
 import org.springframework.validation.FieldError
+import org.springframework.web.ErrorResponse as MvcErrorResponse
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
 import org.springframework.web.servlet.resource.NoResourceFoundException
@@ -86,8 +89,22 @@ class GlobalExceptionHandler {
     fun handleNoResourceFoundException(): ResponseEntity<ErrorResponse> =
         errorResponse(HttpStatus.NOT_FOUND, "Resource not found", RESOURCE_NOT_FOUND_CODE)
 
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun handleParameterTypeMismatch(): ResponseEntity<ErrorResponse> =
+        errorResponse(HttpStatus.BAD_REQUEST, "Invalid request parameter", INVALID_INPUT_CODE)
+
     @ExceptionHandler(Exception::class)
     fun handleException(ex: Exception): ResponseEntity<ErrorResponse> {
+        // Preserve Spring's protocol headers (Allow, Accept) without echoing input.
+        val mvcError = ex as? MvcErrorResponse
+        val status = mvcError?.statusCode
+        if (mvcError != null && status is HttpStatus && status.is4xxClientError) {
+            val response = ResponseEntity.status(status).headers(mvcError.headers)
+            if (status == HttpStatus.NOT_ACCEPTABLE) return response.build()
+            val request = currentRequestAttributes()?.request
+            return response.body(ErrorResponse.of(request, status, status.reasonPhrase))
+        }
+
         logger.error(
             "request_failed method={} path={} status={} errorCode={}",
             currentMethod(),
@@ -128,9 +145,11 @@ class GlobalExceptionHandler {
         code: String,
         retryAfterSeconds: Long? = null
     ): ResponseEntity<ErrorResponse> =
-        ResponseEntity.status(status).body(
-            ErrorResponse.of(currentRequestAttributes()?.request, status, message, code, retryAfterSeconds)
-        )
+        ResponseEntity.status(status)
+            .headers { headers ->
+                if (retryAfterSeconds != null) headers.set(HttpHeaders.RETRY_AFTER, retryAfterSeconds.toString())
+            }
+            .body(ErrorResponse.of(currentRequestAttributes()?.request, status, message, code, retryAfterSeconds))
 }
 
 private val logger = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler::class.java)

@@ -8,6 +8,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
@@ -17,6 +18,31 @@ class RequestValidationIntegrationTest {
 
     @Autowired
     private lateinit var mockMvc: MockMvc
+
+    @Test
+    fun `wrong method preserves the allowed methods and API error format`() {
+        mockMvc.perform(get("/api/v1/auth/signin"))
+            .andExpect(status().isMethodNotAllowed)
+            .andExpect(header().string("Allow", "POST"))
+            .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+            .andExpect(jsonPath("$.status").value(405))
+            .andExpect(jsonPath("$.path").value("/api/v1/auth/signin"))
+    }
+
+    @Test
+    fun `unsupported content type reports supported media instead of a server error`() {
+        mockMvc.perform(post("/api/v1/urls").contentType(MediaType.TEXT_PLAIN).content("invalid"))
+            .andExpect(status().isUnsupportedMediaType)
+            .andExpect(header().string("Accept", "application/json"))
+            .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"))
+    }
+
+    @Test
+    fun `unacceptable response type does not force a JSON response`() {
+        mockMvc.perform(post("/api/v1/urls").contentType(MediaType.APPLICATION_JSON)
+            .accept(MediaType.IMAGE_PNG).content("{}"))
+            .andExpect(status().isNotAcceptable)
+    }
 
     @Test
     fun `missing documentation returns a structured 404 instead of 500`() {

@@ -7,6 +7,11 @@ import com.zufar.urlshortener.urls.dto.UrlResponse
 import com.zufar.urlshortener.shared.turnstile.TurnstileProperties
 import com.zufar.urlshortener.shared.turnstile.TurnstileVerifier
 import com.zufar.urlshortener.urls.service.UrlManagementService
+import com.zufar.urlshortener.shared.web.GlobalExceptionHandler
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import jakarta.servlet.http.HttpServletRequest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -40,6 +45,16 @@ class UrlControllerTest {
         defaultPage = defaultPage,
         defaultSize = defaultSize
     )
+
+    @Test
+    fun `invalid page parameter is rejected without exposing its value`() {
+        MockMvcBuilders.standaloneSetup(controller())
+            .setControllerAdvice(GlobalExceptionHandler()).build()
+            .perform(get("/api/v1/urls").param("page", "not-a-number"))
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.errorMessage").value("Invalid request parameter"))
+        verifyNoInteractions(urlManagementService)
+    }
 
     @Test
     fun `shortenUrl delegates without Turnstile when protection is disabled`() {
