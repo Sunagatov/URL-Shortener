@@ -36,8 +36,8 @@ describe('DashboardPage', () => {
       recentUrls: [],
       refetch: vi.fn(),
       stats: [
-        { label: 'Total URLs Created', value: '0', changeLabel: 'No data yet' },
-        { label: 'Total Clicks', value: '0', changeLabel: 'No clicks yet' },
+        { label: 'Unexpired URLs', value: '0', changeLabel: 'No data yet' },
+        { label: 'Clicks on these URLs', value: '0', changeLabel: 'No clicks yet' },
         { label: 'Avg. Links / Month', value: '0.0', changeLabel: 'Build your first month' },
         { label: 'Clicks per URL', value: '0.0', changeLabel: 'Traffic will show here' },
       ],
@@ -46,7 +46,7 @@ describe('DashboardPage', () => {
     renderDashboard();
 
     expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
-    expect(screen.getByText('Total URLs Created')).toBeInTheDocument();
+    expect(screen.getByText('Unexpired URLs')).toBeInTheDocument();
     expect(screen.getByText('No URLs yet.')).toBeInTheDocument();
     expect(screen.getByText('Activity will appear after you create links.')).toBeInTheDocument();
   });
@@ -62,8 +62,8 @@ describe('DashboardPage', () => {
       recentUrls: [],
       refetch,
       stats: [
-        { label: 'Total URLs Created', value: '1', changeLabel: '1 month view' },
-        { label: 'Total Clicks', value: '5', changeLabel: 'Tracked across your links' },
+        { label: 'Unexpired URLs', value: '1', changeLabel: '1 month view' },
+        { label: 'Clicks on these URLs', value: '5', changeLabel: 'Tracked across your links' },
         { label: 'Avg. Links / Month', value: '1.0', changeLabel: 'Based on creation history' },
         { label: 'Clicks per URL', value: '5.0', changeLabel: 'Useful engagement baseline' },
       ],

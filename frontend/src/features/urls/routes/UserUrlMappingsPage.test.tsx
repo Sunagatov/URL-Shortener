@@ -36,6 +36,21 @@ describe('getVisiblePages', () => {
 });
 
 describe('UserUrlMappings', () => {
+  it('offers a retry instead of claiming that a failed load means no links', async () => {
+    mockGetAllUserUrls
+      .mockRejectedValueOnce(new Error('Network Error'))
+      .mockResolvedValueOnce([mapping]);
+    render(
+      <MemoryRouter>
+        <UserUrlMappingsPage />
+      </MemoryRouter>
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Network Error');
+    expect(screen.queryByText('No URLs yet')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTitle('Delete URL')).toBeInTheDocument();
+  });
+
   it('removes successful bulk deletions and retries only failed mappings', async () => {
     mockGetAllUserUrls.mockResolvedValue([
       { ...mapping, urlHash: 'deleted', shortUrl: 'https://sho.rt/deleted' },

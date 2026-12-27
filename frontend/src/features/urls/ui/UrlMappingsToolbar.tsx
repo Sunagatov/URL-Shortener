@@ -1,7 +1,6 @@
 import { FaSearch, FaSortAmountDown, FaSortAmountUp, FaTimes } from 'react-icons/fa';
 
 interface UrlMappingsToolbarProps {
-  displayTotal: number;
   isSearchMode: boolean;
   search: string;
   sortOrder: 'newest' | 'oldest';
@@ -12,7 +11,6 @@ interface UrlMappingsToolbarProps {
 }
 
 export const UrlMappingsToolbar = ({
-  displayTotal,
   isSearchMode,
   search,
   sortOrder,
@@ -57,11 +55,11 @@ export const UrlMappingsToolbar = ({
         {sortOrder === 'newest' ? 'Newest first' : 'Oldest first'}
       </button>
 
-      {displayTotal > 0 && (
+      {totalElements > 0 && (
         <div className="flex items-center rounded-xl border border-[color:var(--border)] bg-[var(--card-bg)] px-4 py-2.5">
           <span className="whitespace-nowrap text-xs text-[color:var(--text-muted)]">
             {isSearchMode
-              ? `${displayTotal} result${displayTotal !== 1 ? 's' : ''}`
+              ? `${totalElements} result${totalElements !== 1 ? 's' : ''}`
               : `${totalElements} link${totalElements !== 1 ? 's' : ''}`}
           </span>
         </div>

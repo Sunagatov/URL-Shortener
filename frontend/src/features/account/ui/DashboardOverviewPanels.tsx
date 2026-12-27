@@ -70,7 +70,7 @@ export const DashboardOverviewBanner: React.FC<{
     <div>
       <p className="text-sm font-medium text-[color:var(--text-secondary)]">Live overview</p>
       <p className="mt-0.5 text-xs text-[color:var(--text-muted)]">
-        This dashboard summarizes your latest link data from the current API surface.
+        These figures cover your most recent unexpired links.
       </p>
     </div>
     <Button onClick={onRefresh} variant="ghost" size="sm" className="ml-auto">

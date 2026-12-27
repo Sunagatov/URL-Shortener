@@ -31,7 +31,7 @@ const UserUrlMappingsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [clientPage, setClientPage] = useState(0);
+  const [requestedPage, setRequestedPage] = useState(0);
   const [pageError, setPageError] = useState<string | null>(null);
   const [deletingHash, setDeletingHash] = useState<string | null>(null);
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
@@ -57,9 +57,10 @@ const UserUrlMappingsPage: React.FC = () => {
     void fetchMappings();
   }, [fetchMappings]);
 
-  useEffect(() => {
-    setClientPage(0);
-  }, [search, sortOrder]);
+  const changeSearch = (value: string) => {
+    setSearch(value);
+    setRequestedPage(0);
+  };
 
   const filteredAndSorted = useMemo(() => {
     const query = search.toLowerCase().trim();
@@ -81,6 +82,7 @@ const UserUrlMappingsPage: React.FC = () => {
 
   const totalElements = filteredAndSorted.length;
   const displayTotalPages = Math.ceil(totalElements / PAGE_SIZE);
+  const clientPage = Math.min(requestedPage, Math.max(displayTotalPages - 1, 0));
   const displayMappings = filteredAndSorted.slice(
     clientPage * PAGE_SIZE,
     (clientPage + 1) * PAGE_SIZE
@@ -100,27 +102,8 @@ const UserUrlMappingsPage: React.FC = () => {
 
   const updateMappingsAfterDelete = (hashes: string[]) => {
     setPageError(null);
-    setAllMappings(current => {
-      const nextMappings = current.filter(mapping => !hashes.includes(mapping.urlHash));
-      const nextFilteredCount = (() => {
-        const query = search.toLowerCase().trim();
-
-        if (!query) {
-          return nextMappings.length;
-        }
-
-        return nextMappings.filter(mapping => {
-          return (
-            mapping.originalUrl.toLowerCase().includes(query) ||
-            mapping.shortUrl.toLowerCase().includes(query)
-          );
-        }).length;
-      })();
-      const nextTotalPages = Math.ceil(nextFilteredCount / PAGE_SIZE);
-
-      setClientPage(currentPage => Math.min(currentPage, Math.max(nextTotalPages - 1, 0)));
-      return nextMappings;
-    });
+    const deleted = new Set(hashes);
+    setAllMappings(current => current.filter(mapping => !deleted.has(mapping.urlHash)));
   };
 
   const handleDeleteMapping = async (urlHash: string) => {
@@ -192,6 +175,18 @@ const UserUrlMappingsPage: React.FC = () => {
     return <AccountPageLoadingState message="Loading your URLs…" />;
   }
 
+  if (pageError && allMappings.length === 0) {
+    return (
+      <AccountPageLayout>
+        <AccountPageHeader title="My URLs" description="Manage and track your shortened links" />
+        <p role="alert" className="mb-4">
+          {pageError}
+        </p>
+        <Button onClick={() => void fetchMappings()}>Try again</Button>
+      </AccountPageLayout>
+    );
+  }
+
   return (
     <AccountPageLayout contentClassName="mx-auto flex min-h-full max-w-6xl flex-col">
       <AccountPageHeader
@@ -220,16 +215,16 @@ const UserUrlMappingsPage: React.FC = () => {
       />
 
       <UrlMappingsToolbar
-        displayTotal={totalElements}
         isSearchMode={isSearchMode}
         search={search}
         sortOrder={sortOrder}
         totalElements={totalElements}
-        onClearSearch={() => setSearch('')}
-        onSearchChange={setSearch}
-        onToggleSortOrder={() =>
-          setSortOrder(current => (current === 'newest' ? 'oldest' : 'newest'))
-        }
+        onClearSearch={() => changeSearch('')}
+        onSearchChange={changeSearch}
+        onToggleSortOrder={() => {
+          setRequestedPage(0);
+          setSortOrder(current => (current === 'newest' ? 'oldest' : 'newest'));
+        }}
       />
 
       {pageError ? (
@@ -259,7 +254,7 @@ const UserUrlMappingsPage: React.FC = () => {
             </>
           }
           icon="search"
-          onAction={() => setSearch('')}
+          onAction={() => changeSearch('')}
           title="No results"
         />
       ) : (
@@ -277,7 +272,7 @@ const UserUrlMappingsPage: React.FC = () => {
           page={clientPage}
           total={totalElements}
           totalPages={displayTotalPages}
-          onPageChange={setClientPage}
+          onPageChange={setRequestedPage}
         />
       ) : null}
 

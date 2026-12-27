@@ -74,40 +74,21 @@ export async function getUserUrls(page = 0, size = 6): Promise<PaginatedResponse
 }
 
 export async function getUserUrlsUpTo(limit: number): Promise<UrlMapping[]> {
-  const normalizedLimit = Math.max(0, limit);
+  if (limit <= 0) return [];
 
-  if (normalizedLimit === 0) {
-    return [];
-  }
-
+  // Spring calculates the offset as page * size, including the last page.
+  const size = Math.min(limit, MAX_USER_URLS_PAGE_SIZE);
   const mappings: UrlMapping[] = [];
-  let page = 0;
-  let totalPages = 1;
-
-  while (page < totalPages && mappings.length < normalizedLimit) {
-    const remaining = normalizedLimit - mappings.length;
-    const response = await getUserUrls(page, Math.min(remaining, MAX_USER_URLS_PAGE_SIZE));
-    mappings.push(...response.content);
-    totalPages = response.totalPages;
-    page += 1;
+  for (let page = 0; mappings.length < limit; page++) {
+    const { content, totalPages } = await getUserUrls(page, size);
+    mappings.push(...content.slice(0, limit - mappings.length));
+    if (!content.length || page + 1 >= totalPages) break;
   }
-
   return mappings;
 }
 
-export async function getAllUserUrls(): Promise<UrlMapping[]> {
-  const mappings: UrlMapping[] = [];
-  let page = 0;
-  let totalPages = 1;
-
-  while (page < totalPages) {
-    const response = await getUserUrls(page, MAX_USER_URLS_PAGE_SIZE);
-    mappings.push(...response.content);
-    totalPages = response.totalPages;
-    page += 1;
-  }
-
-  return mappings;
+export function getAllUserUrls(): Promise<UrlMapping[]> {
+  return getUserUrlsUpTo(Infinity);
 }
 
 export async function getUrlDetails(hash: string): Promise<UrlMapping> {

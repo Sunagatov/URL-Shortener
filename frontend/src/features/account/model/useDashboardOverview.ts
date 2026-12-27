@@ -88,12 +88,15 @@ export function useDashboardOverview() {
 
     const stats: DashboardStat[] = [
       {
-        label: 'Total URLs Created',
+        label: 'Unexpired URLs',
         value: formatCompactNumber(totalUrls),
-        changeLabel: totalUrls > 0 ? `${monthSpan} month view` : 'No data yet',
+        changeLabel:
+          totalUrls === DASHBOARD_SAMPLE_SIZE
+            ? `Latest ${DASHBOARD_SAMPLE_SIZE} links`
+            : 'All unexpired links',
       },
       {
-        label: 'Total Clicks',
+        label: 'Clicks on these URLs',
         value: formatCompactNumber(totalClicks),
         changeLabel: totalClicks > 0 ? 'Tracked across your links' : 'No clicks yet',
       },
