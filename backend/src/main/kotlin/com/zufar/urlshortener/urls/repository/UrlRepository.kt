@@ -14,19 +14,24 @@ private const val OWNED_ACTIVE_LINK =
     "{'_id': ?#{[0].urlHash}, 'userId': {'\$eq': ?#{[0].userId}, '\$ne': null}, " +
     "'createdAt': ?#{[0].createdAt}, 'expirationDate': {'\$gt': ?1}, 'disabled': {'\$ne': true}}"
 
+// Moderation also applies to anonymous links. A delayed action must not
+// affect a new use of the alias, even if the destination is identical.
+private const val LINK_IDENTITY =
+    "'_id': ?#{[0].urlHash}, 'createdAt': ?#{[0].createdAt}, 'userId': ?#{[0].userId}"
+
 interface UrlRepository : MongoRepository<UrlMapping, String> {
 
-    @Query("{'_id': ?0}")
+    @Query("{$LINK_IDENTITY}")
     @Update("{'\$set': {'disabled': true, 'disabledReason': ?1, 'disabledAt': ?2}}")
-    fun disable(urlHash: String, reason: String, disabledAt: Instant): Long
+    fun disable(mapping: UrlMapping, reason: String, disabledAt: Instant): Long
 
-    @Query("{'_id': ?0, 'originalUrl': ?1, 'disabled': {'\$ne': true}}")
-    @Update("{'\$set': {'disabled': true, 'disabledReason': 'destination_failed_redirect_validation', 'disabledAt': ?2}}")
-    fun disableInvalidDestination(urlHash: String, originalUrl: String, disabledAt: Instant): Long
+    @Query("{$LINK_IDENTITY, 'originalUrl': ?#{[0].originalUrl}, 'disabled': {'\$ne': true}}")
+    @Update("{'\$set': {'disabled': true, 'disabledReason': 'destination_failed_redirect_validation', 'disabledAt': ?1}}")
+    fun disableInvalidDestination(mapping: UrlMapping, disabledAt: Instant): Long
 
-    @Query("{'_id': ?0, 'disabled': {'\$ne': true}}")
+    @Query("{$LINK_IDENTITY, 'disabled': {'\$ne': true}}")
     @Update("{'\$set': {'safetyInterstitialRequired': true, 'safetyInterstitialReason': 'abuse_reported'}}")
-    fun requireSafetyInterstitial(urlHash: String): Long
+    fun requireSafetyInterstitial(mapping: UrlMapping): Long
 
     @Query(value = OWNED_ACTIVE_LINK, delete = true)
     fun deleteOwnedActive(mapping: UrlMapping, now: Instant): Long

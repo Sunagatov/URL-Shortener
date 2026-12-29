@@ -50,3 +50,17 @@ Run `./gradlew test`. To include real MongoDB concurrency and persistence checks
 set `URL_SHORTENER_TEST_MONGO_URI=mongodb://127.0.0.1:27083` to a disposable local
 MongoDB with no database name. Tests create and remove their own uniquely named
 test databases; non-loopback endpoints are rejected.
+
+## Alias reuse and retries
+
+A report belongs to one use of an alias. New vote IDs distinguish the mapping's
+creation time and owner. Pre-upgrade votes still count for the same mapping.
+Review and warning thresholds exclude votes before its creation. Retrying a
+report after an interrupted request rechecks the warning without inserting
+another vote. Free-text reasons stay on the report or disabled mapping and
+are omitted from security audit events.
+
+Warning, disable and redirect-validation writes match the alias, creation time
+and owner, including anonymous ownership. Redirect validation also checks the
+destination it inspected. A late decision cannot change a replacement with a
+different identity. The creation timestamp has MongoDB millisecond precision.

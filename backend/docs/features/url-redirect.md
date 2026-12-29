@@ -33,158 +33,35 @@ Cache-Control: max-age=3600, public, no-transform
 Referrer-Policy: no-referrer
 ```
 
-### Error Responses
+### Lookup and response rules
 
-#### 404 Not Found - URL Not Found
-```json
-{
-  "errorMessage": "Original URL is absent for urlHash='abc123'"
-}
-```
+1. Resolve the alias against MongoDB. Missing, expired and disabled links return 404.
+2. Validate the destination again. A temporary DNS lookup failure returns 503
+   with a retry delay. A prohibited destination returns 404. Disabling it requires
+   that the same mapping still points to the inspected URL.
+3. When a warning is required, return a 200 confirmation page with no-store
+   caching. The continuation uses `continue=1` and preserves the QR flag.
+4. An accepted GET queues a visit. The presence of `qr` marks a QR scan.
+   HEAD does not record a visit. Tracking is bounded and asynchronous, so
+   successful redirects can outnumber stored events.
+5. Send 302 with the validated Location and no-referrer policy. Cache lifetime
+   is bounded by remaining link lifetime and `APP_URLS_REDIRECT_MAX_CACHE_SECONDS`.
+   An already cached redirect can outlive a destination edit or a warning.
 
-## Business Logic
+## Operations and verification
 
-1. **Extract URL Hash**: Get hash from path parameter
-2. **Lookup URL Mapping**: Query database/cache by urlHash
-3. **Check Expiration**: Reject expired mappings with 404
-4. **Track Analytics**: Emit an async visit event (link click or QR scan)
-5. **Return Redirect**: Send 302 response with Location, Cache-Control, and Referrer-Policy headers
+The public route uses the `public_redirect` rate policy and
+[trusted proxy rules](abuse-safeguards.md). No frontend JavaScript is required.
+The access service calls its lookup method internally, so Spring's proxy-based
+cache advice does not intercept this path. Measure actual lookup and redirect
+latency before drawing conclusions about the 100 ms performance target.
 
-## Redirect Flow
+Use a disposable link in the local stack. Inspect the status and Location with
+`curl -I http://localhost:8080/abc123` after creating that alias. Avoid following
+the redirect. Check a GET separately for visit recording, including QR scans.
+Check missing, expired and disabled links, and the warning page before and
+after confirmation. Browser compatibility beyond the tested browsers remains
+a separate verification step.
 
-```
-User clicks: https://116.203.197.65/abc123
-    ↓
-Backend receives GET /abc123
-    ↓
-Lookup urlHash='abc123' in database
-    ↓
-Found: originalUrl='https://www.example.com'
-    ↓
-Return 302 redirect with Location header
-    ↓
-Browser redirects to https://www.example.com
-```
-
-## Security
-
-- No authentication required (public endpoint)
-- Rate limiting applied through the `public_redirect` policy
-- `X-Forwarded-For` is trusted only when the direct peer matches `RATE_LIMIT_TRUSTED_PROXIES`
-- A failed or empty DNS lookup blocks the redirect with HTTP 503. The next request checks the destination again.
-- A destination that resolves to a prohibited address still disables the mapping and returns HTTP 404.
-- URL validation on creation prevents malicious URLs
-- Logging of IP and User-Agent for analytics
-
-## Database Query
-
-```kotlin
-val urlMapping = urlRepository.findByUrlHash(urlHash)
-if (urlMapping.isEmpty) {
-    throw UrlNotFoundException("Original URL is absent for urlHash='$urlHash'")
-}
-return ResponseEntity.status(HttpStatus.FOUND)
-    .location(URI(urlMapping.get().originalUrl))
-    .build()
-```
-
-## Nginx Configuration
-
-### Current Setup
-<!--suppress HttpUrlsUsage -->
-```nginx
-location ~ ^/[1-9A-HJ-NP-Za-km-z]{8}$ {
-    proxy_pass http://url-shortener-app:8080;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-}
-```
-
-## Frontend Integration
-
-### Not Applicable
-This is a direct browser redirect, no frontend JavaScript involved.
-
-### Usage Example
-```html
-<a href="https://116.203.197.65/abc123">Click here</a>
-```
-
-## Analytics (Future Enhancement)
-
-### Planned Features
-- Click count tracking
-- Geographic location (from IP)
-- Device type (from User-Agent)
-- Referrer tracking
-- Time-based analytics
-
-### Database Schema (Future)
-```json
-{
-  "urlHash": "abc123",
-  "clicks": [
-    {
-      "timestamp": "2024-03-14T10:30:00Z",
-      "ip": "192.168.1.1",
-      "userAgent": "Mozilla/5.0...",
-      "country": "USA",
-      "device": "mobile"
-    }
-  ]
-}
-```
-
-## Testing
-
-### Manual Test
-```bash
-# Test redirect
-curl -I https://116.203.197.65/abc123
-
-# Expected response
-HTTP/1.1 302 Found
-Location: https://www.example.com/original-page
-```
-
-### Browser Test
-1. Create a short URL via API
-2. Copy the short URL
-3. Paste in browser address bar
-4. Verify redirect to original URL
-
-## Edge Cases
-
-1. **Non-existent Hash**: Returns 404 error
-2. **Expired URL**: Returns 404 error (expired mappings are rejected, not redirected)
-3. **Malformed Hash**: Returns 404 error
-4. **Empty Hash**: Returns 404 error
-5. **QR Scan**: Append `?qr` to the short URL to track QR scan analytics separately
-
-## Performance
-
-- Database lookup: O(1) with index on `urlHash`
-- Average response time: 10-50ms
-- Caching: URL mappings cached by configured cache TTL
-- Cache hit response time: ~1ms
-
-## Logging
-
-```
-INFO: Received redirect request for shortUrl='https://116.203.197.65/abc123' 
-      from IP='192.168.1.1', User-Agent='Mozilla/5.0...'
-INFO: Redirecting to the originalUrl='https://www.example.com'
-```
-
-## Acceptance Criteria
-
-- [x] Valid short URL redirects to original URL
-- [x] Invalid hash returns 404 error
-- [x] Redirect uses 302 status code
-- [x] IP and User-Agent are logged
-- [x] Response time < 100ms
-- [x] Works in all browsers
-
-## Related Features
-- [Shorten URL](url-shorten.md)
+See [link creation](url-shorten.md), [moderation](abuse-safeguards.md) and
+[analytics](../../README.md#analytics-when-an-alias-is-reused).

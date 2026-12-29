@@ -106,7 +106,7 @@ class MongoAbuseControlsIntegrationTest {
 
         mongo.save(updated.copy(disabled = true, disabledReason = "moderator"))
         assertEquals(0L, repository.updateDestination(mapping(), now, "https://bypass.example", "bypass.example", false, null))
-        assertEquals(0L, repository.requireSafetyInterstitial("abc12345"))
+        assertEquals(0L, repository.requireSafetyInterstitial(mapping()))
         assertEquals("moderator", repository.findById("abc12345").orElseThrow().disabledReason)
     }
 
@@ -119,6 +119,19 @@ class MongoAbuseControlsIntegrationTest {
     }
 
     @Test
+    fun `moderation and validation writes require the original mapping including anonymous links`() {
+        val repository = MongoRepositoryFactory(mongo).getRepository(UrlRepository::class.java)
+        val current = mongo.insert(mapping().copy(userId = null))
+        for (stale in listOf(current.copy(createdAt = now.minusMillis(1)), mapping())) {
+            assertEquals(0L, repository.disable(stale, "review", now))
+            assertEquals(0L, repository.requireSafetyInterstitial(stale))
+            assertEquals(0L, repository.disableInvalidDestination(stale, now))
+        }
+        assertEquals(1L, repository.requireSafetyInterstitial(current))
+        assertEquals(1L, repository.disable(current, "review", now))
+    }
+
+    @Test
     fun `disabling a link preserves later destination edits counters and warning evidence`() {
         val repository = MongoRepositoryFactory(mongo).getRepository(UrlRepository::class.java)
         mongo.insert(mapping())
@@ -126,7 +139,7 @@ class MongoAbuseControlsIntegrationTest {
         UrlVisitCounterService(mongo, java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))
             .incrementVisitCounters("abc12345", "owner", now, true)
 
-        assertEquals(1L, repository.disable("abc12345", "moderator", now))
+        assertEquals(1L, repository.disable(mapping(), "moderator", now))
 
         val disabled = repository.findById("abc12345").orElseThrow()
         assertTrue(disabled.disabled)
@@ -143,14 +156,14 @@ class MongoAbuseControlsIntegrationTest {
         mongo.insert(mapping())
         repository.updateDestination(mapping(), now, "https://repaired.example", "repaired.example", false, null)
 
-        assertEquals(0L, repository.disableInvalidDestination("abc12345", "https://example.com", now))
+        assertEquals(0L, repository.disableInvalidDestination(mapping(), now))
         assertFalse(repository.findById("abc12345").orElseThrow().disabled)
-        assertEquals(1L, repository.disableInvalidDestination("abc12345", "https://repaired.example", now))
+        assertEquals(1L, repository.disableInvalidDestination(mapping().copy(originalUrl = "https://repaired.example"), now))
         assertEquals(29, repository.findById("abc12345").orElseThrow().clickCount)
 
         repository.deleteById("abc12345")
-        assertEquals(0L, repository.disable("abc12345", "moderator", now))
-        assertEquals(0L, repository.disableInvalidDestination("abc12345", "https://repaired.example", now))
+        assertEquals(0L, repository.disable(mapping(), "moderator", now))
+        assertEquals(0L, repository.disableInvalidDestination(mapping().copy(originalUrl = "https://repaired.example"), now))
         assertFalse(repository.existsById("abc12345"))
     }
 

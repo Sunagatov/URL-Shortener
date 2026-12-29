@@ -128,12 +128,11 @@ async function createUrl(data: CreateUrlRequest): Promise<UrlMapping> {
 https://116.203.197.65/api/v1/urls
 ```
 
-## Caching
+## Mapping lookup
 
-- URL mappings are cached using Caffeine
-- Cache key: `urlHash`
-- Cache expiration: configured by `CACHE_EXPIRE_MINUTES` (default: 30 minutes)
-- Cache is invalidated on URL deletion
+The application configures a Caffeine cache for URL mappings. The current
+[redirect lookup](url-redirect.md) calls the annotated method internally
+and reads MongoDB. Caffeine also backs rate limiting independently.
 
 ## Rate Limiting
 
@@ -168,13 +167,6 @@ curl -X POST https://116.203.197.65/api/v1/urls \
 3. **URL Too Long (>2048)**: Returns 400 error
 4. **Invalid URL Format**: Returns 400 error
 5. **Expired Token**: Request can still proceed as anonymous because authentication is optional for creation
-
-## Performance
-
-- Hash generation: O(1)
-- Database lookup: O(1) with index on `urlHash`
-- Cache hit for lookup flows: ~1ms
-- Cache miss for lookup flows: ~10-50ms (database query)
 
 ## Acceptance Criteria
 

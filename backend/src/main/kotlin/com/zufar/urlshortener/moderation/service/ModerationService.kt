@@ -42,28 +42,42 @@ class ModerationService(
 ) {
     fun reportAbuse(request: AbuseReportRequest, httpRequest: HttpServletRequest): AbuseReportResponse {
         val urlHash = extractUrlHash(request.shortUrlOrHash)
-        val mapping = urlRepository.findByUrlHash(urlHash)
-            .orElseThrow { ApplicationException.notFound(URL_NOT_FOUND_CODE, "URL mapping not found") }
-
-        val reporterIpHash = PrivacyHasher.sha256(clientIpResolver.resolve(httpRequest))
-        val reportId = PrivacyHasher.sha256("$urlHash:$reporterIpHash")!!
-        val report = try {
-            abuseReportRepository.insert(AbuseReport(
-                id = reportId,
+        val now = clock.instant()
+        val mapping = findMapping(urlHash)
+        val reporter = PrivacyHasher.sha256(clientIpResolver.resolve(httpRequest))
+        val legacyId = PrivacyHasher.sha256("$urlHash:$reporter")!!
+        // Keep pre-upgrade votes for this link, without transferring them to a replacement.
+        val reportId = if (abuseReportRepository.existsByIdAndCreatedAtGreaterThanEqual(legacyId, mapping.createdAt)) {
+            legacyId
+        } else {
+            val id = PrivacyHasher.sha256("$legacyId:${mapping.createdAt.toEpochMilli()}:${mapping.userId}")!!
+            insertVote(AbuseReport(
+                id = id,
                 urlHash = urlHash,
                 reason = request.reason?.trim()?.takeIf(String::isNotEmpty),
-                reporterIpHash = reporterIpHash,
+                reporterIpHash = reporter,
                 reporterUserAgentHash = PrivacyHasher.sha256(httpRequest.getHeader("User-Agent")),
-                createdAt = Instant.now(clock)
+                createdAt = now
             ))
-        } catch (_: DuplicateKeyException) {
-            // A reporter has one vote per link, including simultaneous requests.
-            return AbuseReportResponse(reportId, urlHash)
         }
-        applyReportAutoAction(urlHash, mapping)
-        auditLogService.record("abuse_report_created", "success", targetId = urlHash, reason = report.reason)
-        return AbuseReportResponse(report.id, urlHash)
+        // A previous request may have persisted the vote but failed to apply its warning.
+        applyReportAutoAction(mapping, now)
+        return AbuseReportResponse(reportId, urlHash)
     }
+
+    private fun insertVote(report: AbuseReport): String? {
+        val saved = try {
+            abuseReportRepository.insert(report)
+        } catch (_: DuplicateKeyException) {
+            return report.id
+        }
+        auditLogService.record("abuse_report_created", "success", targetId = report.urlHash)
+        return saved.id
+    }
+
+    private fun findMapping(urlHash: String): UrlMapping =
+        urlRepository.findByUrlHash(urlHash)
+            .orElseThrow { ApplicationException.notFound(URL_NOT_FOUND_CODE, "URL mapping not found") }
 
     fun disableUrlMapping(urlHash: String, request: DisableUrlMappingRequest): UrlMappingDto {
         val actorUserId = authenticatedUserIdProvider.requireAuthenticatedUserId()
@@ -71,21 +85,19 @@ class ModerationService(
         val normalizedUrlHash = normalizeUrlHash(urlHash)
         val reason = request.reason.trim()
 
-        urlRepository.findByUrlHash(normalizedUrlHash)
-            .orElseThrow { ApplicationException.notFound(URL_NOT_FOUND_CODE, "URL mapping not found") }
-        // Change moderation fields only: the read above is not a current copy
-        // of click counters or a concurrently edited destination.
-        urlRepository.disable(normalizedUrlHash, reason, Instant.now(clock))
+        val mapping = findMapping(normalizedUrlHash)
+        urlRepository.disable(mapping, reason, clock.instant())
         urlMappingAccessService.evictUrlMapping(normalizedUrlHash)
-        val disabled = urlRepository.findByUrlHash(normalizedUrlHash)
-            .orElseThrow { ApplicationException.notFound(URL_NOT_FOUND_CODE, "URL mapping not found") }
+        val disabled = findMapping(normalizedUrlHash)
+        if (!disabled.disabled || disabled.createdAt != mapping.createdAt || disabled.userId != mapping.userId) {
+            throw ApplicationException.notFound(URL_NOT_FOUND_CODE, "URL mapping not found")
+        }
         auditLogService.record(
             "short_url_disabled",
             "success",
             actorUserId,
             normalizedUrlHash,
-            disabled.originalUrl,
-            reason
+            disabled.originalUrl
         )
         return UrlMappingDto.fromEntity(disabled)
     }
@@ -115,14 +127,12 @@ class ModerationService(
         return normalized
     }
 
-    private fun applyReportAutoAction(urlHash: String, mapping: UrlMapping) {
-        if (mapping.disabled) {
-            return
-        }
-
-        val reportCount = abuseReportRepository.countByUrlHashAndCreatedAtAfter(
-            urlHash,
-            Instant.now(clock).minus(moderationProperties.autoActionWindowHours, ChronoUnit.HOURS)
+    private fun applyReportAutoAction(mapping: UrlMapping, now: Instant) {
+        if (mapping.disabled) return
+        val urlHash = mapping.urlHash
+        val windowStart = now.minus(moderationProperties.autoActionWindowHours, ChronoUnit.HOURS)
+        val reportCount = abuseReportRepository.countByUrlHashAndCreatedAtGreaterThanEqual(
+            urlHash, maxOf(mapping.createdAt, windowStart)
         )
 
         if (reportCount >= moderationProperties.autoDisableReportThreshold) {
@@ -131,7 +141,7 @@ class ModerationService(
         }
         if (reportCount >= moderationProperties.autoInterstitialReportThreshold &&
             (!mapping.safetyInterstitialRequired || mapping.safetyInterstitialReason != "abuse_reported")) {
-            urlRepository.requireSafetyInterstitial(urlHash)
+            if (urlRepository.requireSafetyInterstitial(mapping) == 0L) return
             urlMappingAccessService.evictUrlMapping(urlHash)
             auditLogService.record("short_url_auto_interstitial_required", "success", mapping.userId, urlHash, mapping.originalUrl)
         }

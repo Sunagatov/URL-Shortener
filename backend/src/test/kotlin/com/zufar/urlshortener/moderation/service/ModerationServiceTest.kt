@@ -51,6 +51,45 @@ class ModerationServiceTest {
     )
 
     @Test
+    fun `same reporter gets a fresh vote when the same owner reuses an alias`() {
+        val first = mapping()
+        val next = first.copy(createdAt = first.createdAt.plusSeconds(60))
+        whenever(urlRepository.findByUrlHash(first.urlHash)).thenReturn(Optional.of(first), Optional.of(next))
+        whenever(clientIpResolver.resolve(httpRequest)).thenReturn("203.0.113.5")
+        whenever(abuseReportRepository.insert(any<AbuseReport>())).thenAnswer { it.arguments[0] }
+        val service = service()
+        val request = AbuseReportRequest(first.urlHash, null)
+        val oldVote = service.reportAbuse(request, httpRequest)
+        val newVote = service.reportAbuse(request, httpRequest)
+        kotlin.test.assertNotEquals(oldVote.reportId, newVote.reportId)
+    }
+
+    @Test
+    fun `a replaced mapping cannot be returned as a successful moderator disable`() {
+        whenever(authenticatedUserContext.requireAuthenticatedUserId()).thenReturn("admin-user")
+        whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(
+            Optional.of(mapping()), Optional.of(mapping().copy(createdAt = Instant.now(clock)))
+        )
+        val ex = assertThrows<ApplicationException> {
+            service().disableUrlMapping("abc12345", DisableUrlMappingRequest("phishing"))
+        }
+        assertEquals("URL_NOT_FOUND", ex.code)
+    }
+
+    @Test
+    fun `a legacy vote for this mapping counts once and retry repairs its missing warning`() {
+        val current = mapping().copy(createdAt = Instant.now(clock).minusSeconds(5))
+        whenever(urlRepository.findByUrlHash(current.urlHash)).thenReturn(Optional.of(current))
+        whenever(clientIpResolver.resolve(httpRequest)).thenReturn("203.0.113.5")
+        whenever(abuseReportRepository.existsByIdAndCreatedAtGreaterThanEqual(any(), any())).thenReturn(true)
+        whenever(abuseReportRepository.countByUrlHashAndCreatedAtGreaterThanEqual(current.urlHash, current.createdAt))
+            .thenReturn(1)
+        service().reportAbuse(AbuseReportRequest(current.urlHash, null), httpRequest)
+        verify(abuseReportRepository, never()).insert(any<AbuseReport>())
+        verify(urlRepository).requireSafetyInterstitial(current)
+    }
+
+    @Test
     fun `reportAbuse stores report with hashed reporter metadata`() {
         whenever(urlRepository.findByUrlHash("abc12345")).thenReturn(Optional.of(mapping()))
         whenever(clientIpResolver.resolve(httpRequest)).thenReturn("127.0.0.1")
@@ -59,13 +98,16 @@ class ModerationServiceTest {
             (it.arguments[0] as AbuseReport).copy(id = "report-1")
         }
 
-        val response = service().reportAbuse(
+        val audit = mock<AuditLogService>()
+        val response = service(audit = audit).reportAbuse(
             AbuseReportRequest("https://zuf.uk/abc12345", "phishing"),
             httpRequest
         )
 
         val captor = argumentCaptor<AbuseReport>()
         verify(abuseReportRepository).insert(captor.capture())
+        verify(audit).record("abuse_report_created", "success", targetId = "abc12345")
+        assertEquals("phishing", captor.firstValue.reason)
         assertEquals("report-1", response.reportId)
         assertEquals("abc12345", response.urlHash)
         assertEquals(64, captor.firstValue.reporterIpHash?.length)
@@ -79,11 +121,11 @@ class ModerationServiceTest {
         whenever(abuseReportRepository.insert(any<AbuseReport>())).thenAnswer {
             (it.arguments[0] as AbuseReport).copy(id = "report-1")
         }
-        whenever(abuseReportRepository.countByUrlHashAndCreatedAtAfter(any(), any())).thenReturn(1)
+        whenever(abuseReportRepository.countByUrlHashAndCreatedAtGreaterThanEqual(any(), any())).thenReturn(1)
 
         service().reportAbuse(AbuseReportRequest("abc12345", "phishing"), httpRequest)
 
-        verify(urlRepository).requireSafetyInterstitial("abc12345")
+        verify(urlRepository).requireSafetyInterstitial(mapping())
         verify(urlRepository, never()).save(any<UrlMapping>())
     }
 
@@ -94,12 +136,12 @@ class ModerationServiceTest {
         whenever(abuseReportRepository.insert(any<AbuseReport>())).thenAnswer {
             (it.arguments[0] as AbuseReport).copy(id = "report-1")
         }
-        whenever(abuseReportRepository.countByUrlHashAndCreatedAtAfter(any(), any())).thenReturn(3)
+        whenever(abuseReportRepository.countByUrlHashAndCreatedAtGreaterThanEqual(any(), any())).thenReturn(3)
 
         service().reportAbuse(AbuseReportRequest("abc12345", "phishing"), httpRequest)
 
         verify(urlRepository, never()).save(any<UrlMapping>())
-        verify(urlRepository).requireSafetyInterstitial("abc12345")
+        verify(urlRepository).requireSafetyInterstitial(mapping())
     }
 
     @Test
@@ -112,7 +154,7 @@ class ModerationServiceTest {
         val response = service().reportAbuse(AbuseReportRequest("abc12345", "phishing"), httpRequest)
 
         assertEquals("abc12345", response.urlHash)
-        verify(abuseReportRepository, never()).countByUrlHashAndCreatedAtAfter(any(), any())
+        verify(abuseReportRepository).countByUrlHashAndCreatedAtGreaterThanEqual("abc12345", mapping().createdAt)
         verify(urlRepository, never()).requireSafetyInterstitial(any())
     }
 
@@ -122,9 +164,10 @@ class ModerationServiceTest {
             safetyInterstitialRequired = true, safetyInterstitialReason = "http_destination")))
         whenever(clientIpResolver.resolve(httpRequest)).thenReturn("203.0.113.5")
         whenever(abuseReportRepository.insert(any<AbuseReport>())).thenAnswer { it.arguments[0] }
-        whenever(abuseReportRepository.countByUrlHashAndCreatedAtAfter(any(), any())).thenReturn(1)
+        whenever(abuseReportRepository.countByUrlHashAndCreatedAtGreaterThanEqual(any(), any())).thenReturn(1)
         service().reportAbuse(AbuseReportRequest("abc12345", "phishing"), httpRequest)
-        verify(urlRepository).requireSafetyInterstitial("abc12345")
+        verify(urlRepository).requireSafetyInterstitial(mapping().copy(
+            safetyInterstitialRequired = true, safetyInterstitialReason = "http_destination"))
     }
 
     @Test
@@ -160,7 +203,7 @@ class ModerationServiceTest {
 
         val result = service().disableUrlMapping("abc12345", DisableUrlMappingRequest("phishing"))
 
-        verify(urlRepository).disable("abc12345", "phishing", disabledAt)
+        verify(urlRepository).disable(mapping(), "phishing", disabledAt)
         verify(urlRepository, never()).save(any<UrlMapping>())
         assertEquals(true, result.disabled)
         assertEquals("phishing", result.disabledReason)
@@ -179,7 +222,7 @@ class ModerationServiceTest {
         val result = service(audit = audit).disableUrlMapping("abc12345", DisableUrlMappingRequest("phishing"))
 
         assertEquals(current.originalUrl, result.originalUrl)
-        verify(audit).record("short_url_disabled", "success", "admin-user", "abc12345", current.originalUrl, "phishing")
+        verify(audit).record("short_url_disabled", "success", "admin-user", "abc12345", current.originalUrl)
     }
 
     private fun mapping() = UrlMapping(

@@ -5,5 +5,7 @@ import org.springframework.data.mongodb.repository.MongoRepository
 import java.time.Instant
 
 interface AbuseReportRepository : MongoRepository<AbuseReport, String> {
-    fun countByUrlHashAndCreatedAtAfter(urlHash: String, createdAt: Instant): Long
+    fun existsByIdAndCreatedAtGreaterThanEqual(id: String, createdAt: Instant): Boolean
+
+    fun countByUrlHashAndCreatedAtGreaterThanEqual(urlHash: String, createdAt: Instant): Long
 }

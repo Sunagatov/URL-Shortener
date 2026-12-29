@@ -173,9 +173,7 @@ class UrlManagementService(
         } catch (ex: ApplicationException) {
             // The redirect snapshot may predate a destination edit, a click or
             // deletion. Never replace the document or disable a newer URL.
-            urlRepository.disableInvalidDestination(
-                urlMapping.urlHash, urlMapping.originalUrl, Instant.now(clock)
-            )
+            urlRepository.disableInvalidDestination(urlMapping, clock.instant())
             urlMappingAccessService.evictUrlMapping(urlMapping.urlHash)
             auditLogService.record(
                 "short_url_redirect_destination_blocked",

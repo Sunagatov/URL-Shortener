@@ -69,7 +69,7 @@ class UrlAccessServiceTest {
         }
 
         verify(urlRepository).disableInvalidDestination(
-            "abc12345", "https://example.com", Instant.parse("2024-01-01T10:15:30Z")
+            urlMapping, Instant.parse("2024-01-01T10:15:30Z")
         )
         verify(urlRepository, org.mockito.kotlin.never()).save(any<UrlMapping>())
         assertEquals("URL_NOT_FOUND", ex.code)
