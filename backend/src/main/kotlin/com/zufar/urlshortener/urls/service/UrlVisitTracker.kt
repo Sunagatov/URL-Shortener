@@ -9,6 +9,7 @@ interface UrlVisitTracker {
 data class UrlVisitTrackingCommand(
     val urlHash: String,
     val userId: String?,
+    val mappingCreatedAt: Instant,
     val occurredAt: Instant,
     val clientIp: String?,
     val referer: String?,

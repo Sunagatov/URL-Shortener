@@ -23,7 +23,7 @@ class UrlVisitCounterServiceTest {
 
     @Test
     fun `incrementVisitCounters increments click counter for link clicks`() {
-        service().incrementVisitCounters("abc12345", qrScan = false)
+        service().incrementVisitCounters("abc12345", null, Instant.EPOCH, qrScan = false)
 
         verify(mongoTemplate).updateFirst(
             argThat<Query> { queryObject["_id"] == "abc12345" },
@@ -37,7 +37,7 @@ class UrlVisitCounterServiceTest {
 
     @Test
     fun `incrementVisitCounters increments QR counters for QR scans`() {
-        service().incrementVisitCounters("abc12345", qrScan = true)
+        service().incrementVisitCounters("abc12345", null, Instant.EPOCH, qrScan = true)
 
         verify(mongoTemplate).updateFirst(
             argThat<Query> { queryObject["_id"] == "abc12345" },

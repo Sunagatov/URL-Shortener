@@ -57,6 +57,7 @@ class UrlRedirectController(
             UrlVisitTrackingCommand(
                 urlHash = urlHash,
                 userId = urlMapping.userId,
+                mappingCreatedAt = urlMapping.createdAt,
                 occurredAt = clock.instant(),
                 clientIp = clientIpResolver.resolve(request),
                 referer = request.getHeader(REFERER_HEADER),

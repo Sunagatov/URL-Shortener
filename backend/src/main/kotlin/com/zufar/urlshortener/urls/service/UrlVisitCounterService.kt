@@ -15,8 +15,11 @@ class UrlVisitCounterService(
     private val clock: Clock
 ) {
 
-    fun incrementVisitCounters(urlHash: String, qrScan: Boolean) {
-        val query = Query.query(Criteria.where("_id").`is`(urlHash))
+    fun incrementVisitCounters(urlHash: String, userId: String?, createdAt: Instant, qrScan: Boolean) {
+        // The queued visit can finish after deletion and reuse of this alias.
+        val query = Query.query(
+            Criteria.where("_id").`is`(urlHash).and("userId").`is`(userId).and("createdAt").`is`(createdAt)
+        )
         val update = Update().inc("clickCount", 1)
         if (qrScan) {
             update.inc("qrScanCount", 1)

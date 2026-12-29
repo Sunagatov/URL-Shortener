@@ -41,6 +41,7 @@ class UrlVisitEventWriterTest {
             UrlVisitTrackingCommand(
                 urlHash = "abc12345",
                 userId = "user-123",
+                mappingCreatedAt = Instant.EPOCH,
                 occurredAt = Instant.parse("2024-01-01T10:15:30Z"),
                 clientIp = "127.0.0.1",
                 referer = "https://example.com/path?token=secret#private",
@@ -57,7 +58,7 @@ class UrlVisitEventWriterTest {
         assertEquals(EventType.LINK_CLICK, captor.firstValue.eventType)
         assertEquals(64, captor.firstValue.ipHash?.length)
         assertEquals(64, captor.firstValue.userAgentHash?.length)
-        verify(urlVisitCounterService).incrementVisitCounters("abc12345", false)
+        verify(urlVisitCounterService).incrementVisitCounters("abc12345", "user-123", Instant.EPOCH, false)
     }
 
     @Test
@@ -71,6 +72,7 @@ class UrlVisitEventWriterTest {
             UrlVisitTrackingCommand(
                 urlHash = "abc12345",
                 userId = "user-123",
+                mappingCreatedAt = Instant.EPOCH,
                 occurredAt = Instant.parse("2024-01-01T10:15:30Z"),
                 clientIp = "127.0.0.1",
                 referer = null,
@@ -80,7 +82,7 @@ class UrlVisitEventWriterTest {
             )
         )
 
-        verify(urlVisitCounterService).incrementVisitCounters("abc12345", true)
+        verify(urlVisitCounterService).incrementVisitCounters("abc12345", "user-123", Instant.EPOCH, true)
     }
 
     private fun writer() = UrlVisitEventWriter(

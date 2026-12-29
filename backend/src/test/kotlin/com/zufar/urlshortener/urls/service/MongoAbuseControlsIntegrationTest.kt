@@ -1,6 +1,14 @@
 package com.zufar.urlshortener.urls.service
 
 import com.mongodb.ConnectionString
+import com.zufar.urlshortener.analytics.entity.DeviceType
+import com.zufar.urlshortener.analytics.entity.EventType
+import com.zufar.urlshortener.analytics.entity.SourceType
+import com.zufar.urlshortener.analytics.entity.UrlVisitEvent
+import com.zufar.urlshortener.analytics.service.AccountAnalyticsQueryService
+import com.zufar.urlshortener.analytics.service.AnalyticsAggregationService
+import com.zufar.urlshortener.analytics.service.AnalyticsCsvExportService
+import com.zufar.urlshortener.analytics.service.UrlAnalyticsQueryService
 import com.mongodb.client.MongoClient
 import com.mongodb.client.MongoClients
 import com.zufar.urlshortener.urls.entity.UrlMapping
@@ -116,7 +124,7 @@ class MongoAbuseControlsIntegrationTest {
         mongo.insert(mapping())
         repository.updateDestination(mapping(), now, "https://new.example", "new.example", true, "abuse_reported")
         UrlVisitCounterService(mongo, java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))
-            .incrementVisitCounters("abc12345", true)
+            .incrementVisitCounters("abc12345", "owner", now, true)
 
         assertEquals(1L, repository.disable("abc12345", "moderator", now))
 
@@ -144,6 +152,55 @@ class MongoAbuseControlsIntegrationTest {
         assertEquals(0L, repository.disable("abc12345", "moderator", now))
         assertEquals(0L, repository.disableInvalidDestination("abc12345", "https://repaired.example", now))
         assertFalse(repository.existsById("abc12345"))
+    }
+
+    @Test
+    fun `reused aliases isolate reports exports and late counters by ownership and link lifetime`() {
+        val current = mongo.insert(mapping())
+        val from = now.minusSeconds(60)
+        val to = now.plusSeconds(60)
+        fun visit(owner: String?, time: Instant, city: String) {
+            mongo.insert(UrlVisitEvent(
+                urlHash = current.urlHash, userId = owner, occurredAt = time, city = city,
+                eventType = EventType.LINK_CLICK, sourceType = SourceType.REDIRECT,
+                referrerRaw = null, referrerDomain = null, referrerCategory = null, countryCode = null,
+                deviceType = DeviceType.DESKTOP, browser = null, browserVersionMajor = null,
+                operatingSystem = null, operatingSystemVersionMajor = null, ipHash = city,
+                userAgentHash = null, isBot = false, botCategory = null
+            ))
+        }
+        visit("owner", from, "Earlier")
+        visit("former", now, "Unrelated")
+        visit(null, now, "Anonymous")
+        visit("owner", now, "Current")
+
+        val aggregation = AnalyticsAggregationService(mongo)
+        val queries = UrlAnalyticsQueryService(aggregation)
+        val summary = queries.summary(current, from, to, "UTC", false, null)
+        assertEquals(1L, summary.metrics.totalClicks)
+        assertEquals(1L, summary.metrics.clicksInRange)
+        assertEquals(1L, summary.metrics.estimatedUniqueVisitors)
+        assertEquals(1L, queries.timeseries(current, from, to, "UTC", false, null).points.sumOf { it.count })
+        assertEquals(1L, queries.breakdown(current, from, to, "devices", false, 5, null).items.single().count)
+        val csv = AnalyticsCsvExportService(mongo).exportUrlEvents(current, from, to, false, null)
+        assertTrue(csv.trim().lines().drop(1).single().contains("Current"))
+
+        val account = AccountAnalyticsQueryService(mongo, aggregation)
+        val former = account.topLinks("former", from, to, false, 5, null).items.single()
+        assertEquals(1L, former.clicksInRange)
+        assertEquals("", former.originalUrl)
+        assertEquals("", former.shortUrl)
+
+        val mixed = account.topLinks("owner", from, to, false, 5, null).items.single()
+        assertEquals(2L, mixed.clicksInRange)
+        assertEquals("", mixed.shortUrl)
+        val active = account.topLinks("owner", now, to, false, 5, null).items.single()
+        assertEquals(current.originalUrl, active.originalUrl)
+
+        val counters = UrlVisitCounterService(mongo, java.time.Clock.fixed(now, java.time.ZoneOffset.UTC))
+        counters.incrementVisitCounters(current.urlHash, "former", now, true)
+        counters.incrementVisitCounters(current.urlHash, "owner", from, true)
+        assertEquals(current.clickCount, mongo.findById(current.urlHash, UrlMapping::class.java)!!.clickCount)
     }
 
     private fun mapping() = UrlMapping("abc12345", "https://zuf.uk/abc12345", "https://example.com",

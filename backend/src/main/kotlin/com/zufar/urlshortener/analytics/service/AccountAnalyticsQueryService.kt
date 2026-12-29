@@ -47,28 +47,31 @@ class AccountAnalyticsQueryService(
 
         val agg = newAggregation(
             match(criteria),
-            group("urlHash").count().`as`("count"),
+            group("urlHash").count().`as`("count").min("occurredAt").`as`("firstVisit"),
             sort(Sort.Direction.DESC, "count"),
             limit(limit.toLong())
         )
 
         val results = mongoTemplate.aggregate(agg, "url_visit_events", org.bson.Document::class.java)
-        val urlHashes = results.mappedResults.map { it["_id"] as String to (it["count"] as Number).toLong() }
+        val urlHashes = results.mappedResults.map { it.getString("_id") }
 
         val urlMappings = if (urlHashes.isNotEmpty()) {
             mongoTemplate.find(
-                Query.query(Criteria.where("_id").`in`(urlHashes.map { it.first })),
+                Query.query(Criteria.where("_id").`in`(urlHashes).and("userId").`is`(userId)),
                 UrlMapping::class.java
             ).associateBy { it.urlHash }
         } else emptyMap()
 
-        val items = urlHashes.map { (hash, clicks) ->
-            val mapping = urlMappings[hash]
+        val items = results.mappedResults.map { row ->
+            val hash = row.getString("_id")
+            // The account totals still include deleted links. A group spanning
+            // multiple lifetimes cannot be attributed to the current destination.
+            val mapping = urlMappings[hash]?.takeIf { it.createdAt <= row.getDate("firstVisit").toInstant() }
             TopLinkItem(
                 urlHash = hash,
                 shortUrl = mapping?.shortUrl ?: "",
                 originalUrl = mapping?.originalUrl ?: "",
-                clicksInRange = clicks
+                clicksInRange = (row["count"] as Number).toLong()
             )
         }
 

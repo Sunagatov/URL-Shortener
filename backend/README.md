@@ -105,6 +105,17 @@ for password-hash compatibility, one-use emailed recovery, session revocation,
 Google linking/PKCE, atomic account updates and verification attempt limits.
 Use a test mailbox and a local frontend URL when testing password recovery.
 
+## Analytics when an alias is reused
+
+Visit history can outlive a deleted or expired mapping. Per-link reports and CSV
+exports use the authorized mapping's hash, owner and creation time. Queued click
+and QR updates must still match all three fields at write time. Account reports
+retain the owner's historical counts. Top links omit URLs when no current mapping
+belongs to the owner or the selected visits span multiple uses of the alias.
+
+The loopback MongoDB suite exercises these boundaries with synthetic events.
+Keep the account totals and per-link reports separate when testing alias reuse.
+
 ## 🤔 What is this?
 
 URL Shortener Backend is a REST API that generates short URLs from long ones, handles redirects, and manages user authentication with JWT tokens. Built with Kotlin and Spring Boot, it features caching, rate limiting, and MongoDB for storage.

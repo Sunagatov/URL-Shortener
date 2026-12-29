@@ -31,10 +31,10 @@ class UrlAnalyticsController(
         @RequestParam(defaultValue = "false") includeBots: Boolean,
         @RequestParam(required = false) eventType: String?
     ): ResponseEntity<AnalyticsSummaryResponse> {
-        urlManagementService.getOwnedActiveUrlMapping(urlHash, ACCESS_DENIED_MESSAGE)
+        val mapping = urlManagementService.getOwnedActiveUrlMapping(urlHash, ACCESS_DENIED_MESSAGE)
         val range = resolveAnalyticsDateRange(from, to, timezone)
         return ResponseEntity.ok(
-            queryService.summary(urlHash, range.from, range.to, range.timezone, includeBots, parseAnalyticsEventType(eventType))
+            queryService.summary(mapping, range.from, range.to, range.timezone, includeBots, parseAnalyticsEventType(eventType))
         )
     }
 
@@ -47,10 +47,10 @@ class UrlAnalyticsController(
         @RequestParam(defaultValue = "false") includeBots: Boolean,
         @RequestParam(required = false) eventType: String?
     ): ResponseEntity<AnalyticsTimeseriesResponse> {
-        urlManagementService.getOwnedActiveUrlMapping(urlHash, ACCESS_DENIED_MESSAGE)
+        val mapping = urlManagementService.getOwnedActiveUrlMapping(urlHash, ACCESS_DENIED_MESSAGE)
         val range = resolveAnalyticsDateRange(from, to, timezone)
         return ResponseEntity.ok(
-            queryService.timeseries(urlHash, range.from, range.to, range.timezone, includeBots, parseAnalyticsEventType(eventType))
+            queryService.timeseries(mapping, range.from, range.to, range.timezone, includeBots, parseAnalyticsEventType(eventType))
         )
     }
 
@@ -64,10 +64,10 @@ class UrlAnalyticsController(
         @RequestParam(defaultValue = "10") limit: Int,
         @RequestParam(required = false) eventType: String?
     ): ResponseEntity<AnalyticsBreakdownResponse> {
-        urlManagementService.getOwnedActiveUrlMapping(urlHash, ACCESS_DENIED_MESSAGE)
+        val mapping = urlManagementService.getOwnedActiveUrlMapping(urlHash, ACCESS_DENIED_MESSAGE)
         val range = resolveAnalyticsDateRange(from, to, "UTC")
         return ResponseEntity.ok(
-            queryService.breakdown(urlHash, range.from, range.to, dimension, includeBots, validateAnalyticsLimit(limit), parseAnalyticsEventType(eventType))
+            queryService.breakdown(mapping, range.from, range.to, dimension, includeBots, validateAnalyticsLimit(limit), parseAnalyticsEventType(eventType))
         )
     }
 
@@ -79,9 +79,9 @@ class UrlAnalyticsController(
         @RequestParam(defaultValue = "false") includeBots: Boolean,
         @RequestParam(required = false) eventType: String?
     ): ResponseEntity<String> {
-        urlManagementService.getOwnedActiveUrlMapping(urlHash, ACCESS_DENIED_MESSAGE)
+        val mapping = urlManagementService.getOwnedActiveUrlMapping(urlHash, ACCESS_DENIED_MESSAGE)
         val range = resolveAnalyticsDateRange(from, to, "UTC")
-        val csv = csvExportService.exportUrlEvents(urlHash, range.from, range.to, includeBots, parseAnalyticsEventType(eventType))
+        val csv = csvExportService.exportUrlEvents(mapping, range.from, range.to, includeBots, parseAnalyticsEventType(eventType))
         return ResponseEntity.ok()
             .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"analytics-$urlHash.csv\"")
             .body(csv)

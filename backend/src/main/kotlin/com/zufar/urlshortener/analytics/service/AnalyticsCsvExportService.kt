@@ -2,6 +2,7 @@ package com.zufar.urlshortener.analytics.service
 
 import com.zufar.urlshortener.analytics.entity.EventType
 import com.zufar.urlshortener.analytics.entity.UrlVisitEvent
+import com.zufar.urlshortener.urls.entity.UrlMapping
 import org.springframework.data.domain.Sort
 import org.springframework.data.mongodb.core.MongoTemplate
 import org.springframework.data.mongodb.core.query.Criteria
@@ -16,8 +17,8 @@ class AnalyticsCsvExportService(
     private val mongoTemplate: MongoTemplate
 ) {
 
-    fun exportUrlEvents(urlHash: String, from: Instant, to: Instant, includeBots: Boolean, eventType: EventType?): String {
-        val criteria = analyticsCriteria(Criteria.where("urlHash").`is`(urlHash), from, to, includeBots, eventType)
+    fun exportUrlEvents(mapping: UrlMapping, from: Instant, to: Instant, includeBots: Boolean, eventType: EventType?): String {
+        val criteria = mapping.visitCriteria(from, to, includeBots, eventType)
         return toCsv(mongoTemplate.find(exportQuery(criteria), UrlVisitEvent::class.java))
     }
 

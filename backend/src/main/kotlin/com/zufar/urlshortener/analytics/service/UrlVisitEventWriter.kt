@@ -50,7 +50,9 @@ class UrlVisitEventWriter(
         )
 
         repository.save(event)
-        urlVisitCounterService.incrementVisitCounters(command.urlHash, command.eventType == UrlVisitEventType.QR_SCAN)
+        urlVisitCounterService.incrementVisitCounters(
+            command.urlHash, command.userId, command.mappingCreatedAt, command.eventType == UrlVisitEventType.QR_SCAN
+        )
     }
 
     private fun sanitizeReferrer(value: String?): String? =

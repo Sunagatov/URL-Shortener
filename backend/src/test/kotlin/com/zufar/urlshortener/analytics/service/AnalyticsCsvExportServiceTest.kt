@@ -4,6 +4,7 @@ import com.zufar.urlshortener.analytics.entity.DeviceType
 import com.zufar.urlshortener.analytics.entity.EventType
 import com.zufar.urlshortener.analytics.entity.SourceType
 import com.zufar.urlshortener.analytics.entity.UrlVisitEvent
+import com.zufar.urlshortener.urls.entity.UrlMapping
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.mockito.Mock
@@ -35,7 +36,11 @@ class AnalyticsCsvExportServiceTest {
         )
 
         val csv = service().exportUrlEvents(
-            urlHash = "abc12345",
+            mapping = UrlMapping(
+                "abc12345", "https://example.org/abc12345", "https://example.com",
+                createdAt = Instant.EPOCH, expirationDate = Instant.parse("2025-01-01T00:00:00Z"),
+                requestIp = null, userAgent = null, userId = "user-123"
+            ),
             from = Instant.parse("2024-01-01T00:00:00Z"),
             to = Instant.parse("2024-01-02T00:00:00Z"),
             includeBots = false,

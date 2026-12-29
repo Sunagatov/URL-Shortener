@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TrackUrlVisitServiceTest {
-    private val command = UrlVisitTrackingCommand("abc12345", null, Instant.now(), "203.0.113.4", null, null,
+    private val command = UrlVisitTrackingCommand("abc12345", null, Instant.EPOCH, Instant.now(), "203.0.113.4", null, null,
         UrlVisitSourceType.REDIRECT, UrlVisitEventType.LINK_CLICK)
     private val writer: UrlVisitEventWriter = mock()
     private val metrics = SimpleMeterRegistry()
