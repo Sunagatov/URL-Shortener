@@ -29,21 +29,14 @@ const verifyEmailBrandPanel = (
         <span className="gradient-text-animated">inbox.</span>
       </>
     }
-    description="We sent a 6-digit code to your email. Enter it below to activate your account."
+    description="Enter the code from your verification email to activate your account."
     features={[
-      { icon: FaEnvelope, text: 'Code sent to your inbox' },
-      { icon: FaClock, text: 'Code expires in 10 minutes' },
+      { icon: FaEnvelope, text: 'Check your inbox and spam folder' },
+      { icon: FaClock, text: 'Time-limited verification code' },
       { icon: FaShieldAlt, text: 'Your account stays secure' },
-    ]}
-    stats={[
-      { value: '6-digit', label: 'Code' },
-      { value: '<10 min', label: 'Expiry' },
-      { value: '99.9%', label: 'Uptime' },
     ]}
   />
 );
-
-const CODE_LENGTH = 6;
 
 type LocationState = {
   email?: string;
@@ -87,6 +80,8 @@ const VerifyEmailPage: React.FC = () => {
     turnstileToken: features.authTurnstile ? turnstile.token : undefined,
   });
 
+  const minutes = Math.ceil(expiresInSeconds / 60);
+
   if (!email) {
     return (
       <AuthPageShell
@@ -118,12 +113,16 @@ const VerifyEmailPage: React.FC = () => {
   return (
     <AuthPageShell
       title="Verify your email"
-      description={`Enter the 6-digit code sent to ${email}`}
+      description={`Enter the ${digits.length}-digit code sent to ${email}`}
       brandPanel={verifyEmailBrandPanel}
     >
       <div className="space-y-6">
         <div className="rounded-2xl border border-[color:var(--border)] bg-[var(--card-bg)] px-4 py-3 text-sm text-[color:var(--text-secondary)]">
-          <p>Code expires in {Math.max(1, Math.ceil(expiresInSeconds / 60))} minute(s).</p>
+          <p>
+            {expiresInSeconds > 0
+              ? `Code expires in ${minutes} minute${minutes === 1 ? '' : 's'}.`
+              : 'Code expired. Request a new code.'}
+          </p>
           {deliveryMode === 'log' ? (
             <p className="mt-1 text-amber-200/80">
               The email could not be delivered. Please try resending the code later.
@@ -149,9 +148,9 @@ const VerifyEmailPage: React.FC = () => {
                 value={digit}
                 onChange={event => handleChange(index, event.target.value)}
                 onKeyDown={event => handleKeyDown(index, event)}
-                disabled={isLoading}
+                disabled={isLoading || isResending}
                 autoComplete="one-time-code"
-                aria-label={`Digit ${index + 1} of ${CODE_LENGTH}`}
+                aria-label={`Digit ${index + 1} of ${digits.length}`}
                 className={`h-14 w-12 rounded-2xl border text-center text-xl font-bold outline-none transition duration-150 ${
                   error
                     ? 'border-[color:var(--danger)] bg-[var(--danger-bg)]'
@@ -180,7 +179,7 @@ const VerifyEmailPage: React.FC = () => {
           type="button"
           onClick={() => void verifyCode(digits.join(''))}
           loading={isLoading}
-          disabled={digits.some(digit => !digit)}
+          disabled={isResending || digits.some(digit => !digit)}
           className="w-full"
           size="lg"
         >
@@ -196,7 +195,7 @@ const VerifyEmailPage: React.FC = () => {
             <button
               type="button"
               onClick={() => void resendCode()}
-              disabled={countdown > 0 || isResending || !email}
+              disabled={countdown > 0 || isLoading || isResending || !email}
               className="inline-flex items-center gap-2 text-sm font-medium text-[color:var(--accent)] transition-colors hover:text-[color:var(--accent)] disabled:cursor-not-allowed disabled:text-[color:var(--text-muted)]"
             >
               <FaRedo className={`h-3 w-3 ${isResending ? 'animate-spin' : ''}`} />

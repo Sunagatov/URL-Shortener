@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaCheck, FaClock, FaEnvelope, FaInbox, FaLock, FaShieldAlt } from 'react-icons/fa';
 import { routes } from '@/app/routes';
 import { requestPasswordReset } from '@/features/auth/api/passwordResetApi';
+import { useCountdown } from '@/features/auth/model/useCountdown';
 import { maskEmailAddress } from '@/features/auth/lib/maskEmailAddress';
 import { getApiErrorStatus } from '@/shared/lib/apiErrors';
 import { AuthBrandPanel } from '@/features/auth/ui/AuthBrandPanel';
@@ -59,22 +60,10 @@ const ForgotPasswordPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [cooldownSeconds, setCooldownSeconds] = useState(0);
+  const [cooldownSeconds, setCooldownSeconds] = useCountdown();
   const [error, setError] = useState('');
   const [inlineNotice, setInlineNotice] = useState('');
   const turnstile = useTurnstileVerification(features.authTurnstile);
-
-  useEffect(() => {
-    if (!submitted || cooldownSeconds <= 0) {
-      return;
-    }
-
-    const timer = window.setInterval(() => {
-      setCooldownSeconds(seconds => (seconds <= 1 ? 0 : seconds - 1));
-    }, 1000);
-
-    return () => window.clearInterval(timer);
-  }, [cooldownSeconds, submitted]);
 
   const completeSubmission = (targetEmail: string, notice = '') => {
     setSubmittedEmail(targetEmail);

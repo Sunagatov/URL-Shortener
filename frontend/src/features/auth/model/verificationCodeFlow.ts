@@ -3,6 +3,7 @@ import { resendVerificationCode, verifyEmail } from '@/features/auth/api/emailVe
 import type { VerificationChallengeResponse } from '@/features/auth/types/auth';
 import type { AuthTokens } from '@/shared/auth/types';
 import { getApiErrorMessage } from '@/shared/lib/apiErrors';
+import { useCountdown } from './useCountdown';
 
 const VERIFICATION_CODE_LENGTH = 6;
 
@@ -31,8 +32,8 @@ export function useVerificationCodeFlow({
   const [isLoading, setIsLoading] = useState(false);
   const [isResending, setIsResending] = useState(false);
   const [error, setError] = useState('');
-  const [countdown, setCountdown] = useState(initialResendAvailableInSeconds ?? 0);
-  const [expiresInSeconds, setExpiresInSeconds] = useState(initialExpiresInSeconds ?? 600);
+  const [countdown, setCountdown] = useCountdown(initialResendAvailableInSeconds);
+  const [expiresInSeconds, setExpiresInSeconds] = useCountdown(initialExpiresInSeconds ?? 600);
   const [deliveryMode, setDeliveryMode] = useState<VerificationChallengeResponse['deliveryMode']>(
     initialDeliveryMode ?? 'email'
   );
@@ -41,26 +42,8 @@ export function useVerificationCodeFlow({
   );
 
   useEffect(() => {
-    if (countdown <= 0) {
-      return;
-    }
-
-    const timer = setTimeout(() => setCountdown(value => value - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [countdown]);
-
-  useEffect(() => {
     inputRefs.current[0]?.focus();
   }, []);
-
-  useEffect(() => {
-    if (expiresInSeconds <= 0) {
-      return;
-    }
-
-    const timer = setTimeout(() => setExpiresInSeconds(value => value - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [expiresInSeconds]);
 
   const focusFirstInput = () => {
     setTimeout(() => inputRefs.current[0]?.focus(), 0);
@@ -68,7 +51,7 @@ export function useVerificationCodeFlow({
 
   const verifyCode = useCallback(
     async (code: string) => {
-      if (code.length !== VERIFICATION_CODE_LENGTH || isLoading) {
+      if (code.length !== VERIFICATION_CODE_LENGTH || !email || isLoading || isResending) {
         return false;
       }
 
@@ -102,6 +85,7 @@ export function useVerificationCodeFlow({
       destination,
       email,
       isLoading,
+      isResending,
       requireTurnstileVerified,
       resetTurnstileChallenge,
       turnstileToken,
@@ -186,7 +170,7 @@ export function useVerificationCodeFlow({
   };
 
   const resendCode = async () => {
-    if (countdown > 0 || isResending || !email) {
+    if (countdown > 0 || isLoading || isResending || !email) {
       return;
     }
 

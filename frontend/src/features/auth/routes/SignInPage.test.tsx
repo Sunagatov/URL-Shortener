@@ -71,6 +71,14 @@ const renderSignInWithRoutes = (state?: unknown) =>
     </MemoryRouter>
   );
 
+async function submitCredentials(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByLabelText(/email address/i));
+  await user.paste('test@example.com');
+  await user.click(screen.getByLabelText(/^password$/i));
+  await user.paste('TestPassword123!');
+  await user.click(screen.getByRole('button', { name: /sign in/i }));
+}
+
 describe('SignIn', () => {
   beforeEach(() => {
     mockSignIn.mockResolvedValue({
@@ -100,9 +108,7 @@ describe('SignIn', () => {
       },
     });
 
-    await user.type(screen.getByLabelText(/email address/i), 'test@example.com');
-    await user.type(screen.getByLabelText(/^password$/i), 'TestPassword123!');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await submitCredentials(user);
 
     expect(await screen.findByText('Profile Destination')).toBeInTheDocument();
     expect(login).toHaveBeenCalledWith(
@@ -124,9 +130,7 @@ describe('SignIn', () => {
     renderSignInWithRoutes();
     await user.click(screen.getByRole('checkbox', { name: /remember me/i }));
 
-    await user.type(screen.getByLabelText(/email address/i), 'test@example.com');
-    await user.type(screen.getByLabelText(/^password$/i), 'TestPassword123!');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await submitCredentials(user);
 
     expect(await screen.findByText('Home Destination')).toBeInTheDocument();
     expect(login).toHaveBeenCalledWith(
@@ -154,9 +158,7 @@ describe('SignIn', () => {
       },
     });
 
-    await user.type(screen.getByLabelText(/email address/i), 'test@example.com');
-    await user.type(screen.getByLabelText(/^password$/i), 'TestPassword123!');
-    await user.click(screen.getByRole('button', { name: /sign in/i }));
+    await submitCredentials(user);
 
     expect(await screen.findByText('Verify Email Destination')).toBeInTheDocument();
   });
