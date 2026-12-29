@@ -59,13 +59,22 @@ const renderAuthRoutes = (initialPath: '/signin' | '/signup', state?: unknown) =
     </MemoryRouter>
   );
 
-const fillRequiredFields = async () => {
-  await userEvent.type(screen.getByLabelText(/first name/i), 'Test');
-  await userEvent.type(screen.getByLabelText(/last name/i), 'User');
-  await userEvent.type(screen.getByLabelText(/email address/i), 'test@example.com');
-  await userEvent.type(screen.getByLabelText(/^password$/i), 'TestPassword123!');
-  await userEvent.click(screen.getByRole('checkbox'));
-};
+async function submitSignUp({ country = 'United States', age = '25' } = {}) {
+  const user = userEvent.setup();
+  const fill = async (label: RegExp, value: string) => {
+    await user.click(screen.getByLabelText(label));
+    await user.paste(value);
+  };
+
+  await fill(/first name/i, 'Test');
+  await fill(/last name/i, 'User');
+  await fill(/email address/i, 'test@example.com');
+  await fill(/^password$/i, 'TestPassword123!');
+  if (country) await fill(/country/i, country);
+  await user.type(screen.getByLabelText(/age/i), age);
+  await user.click(screen.getByRole('checkbox'));
+  await user.click(screen.getByRole('button', { name: /create account/i }));
+}
 
 describe('SignUp', () => {
   beforeEach(() => {
@@ -92,9 +101,7 @@ describe('SignUp', () => {
   it('requires country before submission', async () => {
     renderSignUp();
 
-    await fillRequiredFields();
-    await userEvent.type(screen.getByLabelText(/age/i), '25');
-    await userEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await submitSignUp({ country: '' });
 
     expect(await screen.findByText(/country is required/i)).toBeInTheDocument();
     expect(mockSignUp).not.toHaveBeenCalled();
@@ -103,10 +110,7 @@ describe('SignUp', () => {
   it('rejects ages outside the backend-supported range', async () => {
     renderSignUp();
 
-    await fillRequiredFields();
-    await userEvent.type(screen.getByLabelText(/country/i), 'United States');
-    await userEvent.type(screen.getByLabelText(/age/i), '12');
-    await userEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await submitSignUp({ age: '12' });
 
     expect(await screen.findByText(/age must be between 13 and 120/i)).toBeInTheDocument();
     expect(mockSignUp).not.toHaveBeenCalled();
@@ -115,10 +119,7 @@ describe('SignUp', () => {
   it('rejects country names with backend-invalid characters', async () => {
     renderSignUp();
 
-    await fillRequiredFields();
-    await userEvent.type(screen.getByLabelText(/country/i), 'USA123');
-    await userEvent.type(screen.getByLabelText(/age/i), '25');
-    await userEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await submitSignUp({ country: 'USA123' });
 
     expect(await screen.findByText(/country contains invalid characters/i)).toBeInTheDocument();
     expect(mockSignUp).not.toHaveBeenCalled();
@@ -127,10 +128,7 @@ describe('SignUp', () => {
   it('submits country and numeric age in the signup payload', async () => {
     renderSignUp();
 
-    await fillRequiredFields();
-    await userEvent.type(screen.getByLabelText(/country/i), 'United States');
-    await userEvent.type(screen.getByLabelText(/age/i), '25');
-    await userEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await submitSignUp();
 
     await waitFor(() =>
       expect(mockSignUp).toHaveBeenCalledWith({
@@ -153,10 +151,7 @@ describe('SignUp', () => {
       },
     });
 
-    await fillRequiredFields();
-    await userEvent.type(screen.getByLabelText(/country/i), 'United States');
-    await userEvent.type(screen.getByLabelText(/age/i), '25');
-    await userEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await submitSignUp();
 
     expect(await screen.findByText('Verify Email Destination')).toBeInTheDocument();
   });
@@ -171,10 +166,7 @@ describe('SignUp', () => {
     });
 
     await userEvent.click(screen.getByRole('link', { name: /sign up for free/i }));
-    await fillRequiredFields();
-    await userEvent.type(screen.getByLabelText(/country/i), 'United States');
-    await userEvent.type(screen.getByLabelText(/age/i), '25');
-    await userEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await submitSignUp();
 
     expect(await screen.findByText('Verify Email Destination')).toBeInTheDocument();
   });
@@ -188,10 +180,7 @@ describe('SignUp', () => {
 
     renderAuthRoutes('/signup');
 
-    await fillRequiredFields();
-    await userEvent.type(screen.getByLabelText(/country/i), 'United States');
-    await userEvent.type(screen.getByLabelText(/age/i), '25');
-    await userEvent.click(screen.getByRole('button', { name: /create account/i }));
+    await submitSignUp();
 
     expect(await screen.findByText('Home Destination')).toBeInTheDocument();
     await waitFor(() => expect(login).toHaveBeenCalled());
