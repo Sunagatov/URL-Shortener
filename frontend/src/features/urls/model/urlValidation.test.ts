@@ -21,6 +21,15 @@ describe('createUrlSchema', () => {
     'https://169.254.169.254/latest/meta-data',
     'https://[::1]/internal',
     'https://[fc00::1]/internal',
+    'https://[fd01::1]/internal',
+    'https://[febf::1]/internal',
+    'https://[fec0::1]/internal',
+    'https://[ff02::1]/internal',
+    'https://[::]/internal',
+    'https://[::ffff:127.0.0.1]/internal',
+    'https://[::ffff:c0a8:101]/internal',
+    'https://224.0.0.1/path',
+    'https://links.zuf.uk/path',
     'https://zuf.uk/abc12345',
     'https://api.zuf.uk/abc12345',
     'https://api.zuf.uk./abc12345',
@@ -29,12 +38,18 @@ describe('createUrlSchema', () => {
     expect(createUrlSchema.safeParse({ originalUrl }).success).toBe(false);
   });
 
-  it.each(['https://example.com/path', 'http://example.org', 'https://93.184.216.34/path'])(
-    'accepts public destination %s',
-    originalUrl => {
-      expect(createUrlSchema.safeParse({ originalUrl }).success).toBe(true);
-    }
-  );
+  it.each([
+    'https://example.com/path',
+    'http://example.org',
+    'https://93.184.216.34/path',
+    'https://fca.org.uk/',
+    'https://fda.gov/',
+    'https://[fc::1]/',
+    'https://[::ffff:1.1.1.1]/',
+    'https://[2606:4700:4700::1111]/',
+  ])('accepts public destination %s', originalUrl => {
+    expect(createUrlSchema.safeParse({ originalUrl }).success).toBe(true);
+  });
 
   it('treats the blank expiration option as the default expiration', () => {
     const result = createUrlSchema.safeParse({

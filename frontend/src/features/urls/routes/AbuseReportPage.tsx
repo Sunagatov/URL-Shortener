@@ -15,12 +15,11 @@ const AbuseReportPage: React.FC = () => {
   usePageTitle('Report abuse');
   const toast = useToast();
   const [submittedHash, setSubmittedHash] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<AbuseReportFormData>({
     resolver: zodResolver(abuseReportSchema),
   });
@@ -34,7 +33,6 @@ const AbuseReportPage: React.FC = () => {
   }, [reset]);
 
   const onSubmit = async (data: AbuseReportFormData) => {
-    setIsSubmitting(true);
     setSubmittedHash(null);
     try {
       const result = await reportAbuse(data);
@@ -43,8 +41,6 @@ const AbuseReportPage: React.FC = () => {
       toast.success('Abuse report submitted');
     } catch (error: unknown) {
       toast.error(getApiErrorMessage(error, 'Failed to submit abuse report'));
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -63,34 +59,60 @@ const AbuseReportPage: React.FC = () => {
           </div>
         </div>
 
-        <form className="space-y-4" onSubmit={handleSubmit(onSubmit)}>
+        <form
+          className="space-y-4"
+          onSubmit={handleSubmit(onSubmit)}
+          onChange={() => setSubmittedHash(null)}
+        >
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-[color:var(--text-muted)]">
+            <label
+              htmlFor="shortUrlOrHash"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-[color:var(--text-muted)]"
+            >
               Short URL or code
             </label>
             <input
+              id="shortUrlOrHash"
+              readOnly={isSubmitting}
+              aria-invalid={Boolean(errors.shortUrlOrHash)}
+              aria-describedby={errors.shortUrlOrHash ? 'shortUrlOrHash-error' : undefined}
               {...register('shortUrlOrHash')}
               className="w-full rounded-xl border border-[color:var(--border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-[color:var(--text-primary)] focus:border-[color:var(--accent-border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)]"
               placeholder="https://zuf.uk/abc12345"
             />
             {errors.shortUrlOrHash ? (
-              <p className="mt-1 text-xs text-[color:var(--danger-text)]">
+              <p
+                role="alert"
+                id="shortUrlOrHash-error"
+                className="mt-1 text-xs text-[color:var(--danger-text)]"
+              >
                 {errors.shortUrlOrHash.message}
               </p>
             ) : null}
           </div>
 
           <div>
-            <label className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-[color:var(--text-muted)]">
+            <label
+              htmlFor="reason"
+              className="mb-1.5 block text-xs font-semibold uppercase tracking-widest text-[color:var(--text-muted)]"
+            >
               Reason
             </label>
             <textarea
+              id="reason"
+              readOnly={isSubmitting}
+              aria-invalid={Boolean(errors.reason)}
+              aria-describedby={errors.reason ? 'reason-error' : undefined}
               {...register('reason')}
               className="min-h-28 w-full resize-y rounded-xl border border-[color:var(--border)] bg-[var(--input-bg)] px-3 py-2.5 text-sm text-[color:var(--text-primary)] focus:border-[color:var(--accent-border)] focus:outline-none focus:ring-2 focus:ring-[var(--accent-ring)]"
               placeholder="Phishing, malware, spam, impersonation, or another concern"
             />
             {errors.reason ? (
-              <p className="mt-1 text-xs text-[color:var(--danger-text)]">
+              <p
+                role="alert"
+                id="reason-error"
+                className="mt-1 text-xs text-[color:var(--danger-text)]"
+              >
                 {errors.reason.message}
               </p>
             ) : null}
@@ -102,7 +124,10 @@ const AbuseReportPage: React.FC = () => {
         </form>
 
         {submittedHash ? (
-          <p className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200">
+          <p
+            role="status"
+            className="mt-4 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-200"
+          >
             Report received for {submittedHash}.
           </p>
         ) : null}

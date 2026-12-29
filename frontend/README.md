@@ -96,6 +96,11 @@ Disabled links remain visible with their status and are excluded from bulk actio
 Destination icons are local so opening the list does not send domains to a favicon
 service. Historical analytics rows without a current URL show “Link unavailable”.
 
+The abuse form retains the submitted fields while a report is pending. Correcting
+a field clears the previous receipt. Destination validation uses the browser's
+serialized hostname to distinguish DNS names from bracketed IPv6 addresses.
+The API performs the authoritative DNS and destination checks.
+
 ## Project structure
 
 The frontend uses a feature-first structure. Code is grouped by product area such as authentication, account management, and URL management instead of global technical layers.

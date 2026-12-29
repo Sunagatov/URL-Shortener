@@ -70,8 +70,10 @@ function isPrivateIpv4(hostname: string): boolean {
     return true;
   }
 
-  const [first, second, third] = octets;
+  return isBlockedIpv4(octets[0], octets[1], octets[2]);
+}
 
+function isBlockedIpv4(first: number, second: number, third: number): boolean {
   return (
     first === 0 ||
     first === 10 ||
@@ -86,23 +88,37 @@ function isPrivateIpv4(hostname: string): boolean {
     (first === 198 && (second === 18 || second === 19)) ||
     (first === 198 && second === 51 && third === 100) ||
     (first === 203 && second === 0 && third === 113) ||
-    first >= 240
+    first >= 224
   );
 }
 
 function isBlockedIpv6(hostname: string): boolean {
-  const normalized = hostname.replace(/^\[/, '').replace(/\]$/, '').toLowerCase();
+  // URL.hostname serializes IPv6 literals in brackets. A DNS label that
+  // starts with "fc" or "fd" is unrelated to the unique-local address range.
+  if (!hostname.startsWith('[')) return false;
+  const address = hostname.slice(1, -1);
+  // The browser serializes IPv4-mapped literals as two hexadecimal words.
+  const mapped = address.match(/^::ffff:([a-f0-9]{1,4}):([a-f0-9]{1,4})$/);
+  if (mapped) {
+    const high = Number.parseInt(mapped[1], 16);
+    const low = Number.parseInt(mapped[2], 16);
+    return isBlockedIpv4(high >>> 8, high & 255, low >>> 8);
+  }
+  const first = Number.parseInt(address.split(':')[0], 16);
   return (
-    normalized === '::1' ||
-    normalized.startsWith('fc') ||
-    normalized.startsWith('fd') ||
-    normalized.startsWith('fe80:') ||
-    normalized.startsWith('2001:db8:')
+    address === '::' ||
+    address === '::1' ||
+    (first >= 0xfc00 && first <= 0xfdff) || // Unique local
+    first >= 0xfe80 || // Link-local, site-local and multicast
+    address.startsWith('2001:db8:')
   );
 }
 
 function isShortenerSelfLink(hostname: string): boolean {
-  return getShortenerHostnames().has(hostname);
+  for (const host of getShortenerHostnames()) {
+    if (hostname === host || hostname.endsWith(`.${host}`)) return true;
+  }
+  return false;
 }
 
 function getShortenerHostnames(): Set<string> {
