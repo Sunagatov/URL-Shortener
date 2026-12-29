@@ -245,31 +245,88 @@ describe('httpClient auth interceptors', () => {
     expect(axiosInstance).toHaveBeenCalledWith(secondRequest);
   });
 
-  it('logs out and redirects protected pages to sign-in when refresh fails', async () => {
+  it.each([401, 404])(
+    'redirects to sign-in when refresh rejects the session with %i',
+    async status => {
+      const { raw, api } = await loadHttpClient();
+      const replace = vi.fn();
+      localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'access-token');
+      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'refresh-token');
+      raw.instance.post.mockRejectedValue(
+        Object.assign(new Error('refresh failed'), { response: { status } })
+      );
+      window.history.pushState({}, '', '/account/security');
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: {
+          ...window.location,
+          pathname: '/account/security',
+          replace,
+        },
+      });
+
+      await expect(
+        api.responseInterceptor.rejected?.({
+          config: { url: endpoints.urls.list, headers: {} },
+          response: { status: 401 },
+        })
+      ).rejects.toThrow('refresh failed');
+
+      expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBeNull();
+      expect(localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)).toBeNull();
+      expect(replace).toHaveBeenCalledWith('/signin');
+    }
+  );
+
+  it('never retries an earlier account’s write under a replacement login', async () => {
     const { raw, api } = await loadHttpClient();
-    const replace = vi.fn();
-    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'access-token');
-    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'refresh-token');
-    raw.instance.post.mockRejectedValue(new Error('refresh failed'));
-    window.history.pushState({}, '', '/account/security');
-    Object.defineProperty(window, 'location', {
-      configurable: true,
-      value: {
-        ...window.location,
-        pathname: '/account/security',
-        replace,
-      },
+    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'previous-access');
+    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'previous-refresh');
+    const config = api.requestInterceptor.fulfilled?.({
+      url: endpoints.user.profile,
+      method: 'put',
+      headers: {},
     });
+    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, 'current-access');
+    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'current-refresh');
+    const unauthorized = { config, response: { status: 401 } };
+
+    await expect(api.responseInterceptor.rejected?.(unauthorized)).rejects.toBe(unauthorized);
+    expect(() => api.responseInterceptor.fulfilled?.({ config })).toThrow('Session changed');
+    expect(raw.instance.post).not.toHaveBeenCalled();
+    expect(api.instance).not.toHaveBeenCalled();
+    expect(localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)).toBe('current-refresh');
+  });
+
+  it('keeps the refreshed session if the retried operation fails', async () => {
+    const { raw, api } = await loadHttpClient();
+    localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'same-refresh');
+    raw.instance.post.mockResolvedValue({ data: { accessToken: 'fresh-access' } });
+    const conflict = { response: { status: 409 } };
+    api.instance.mockRejectedValueOnce(conflict);
+    const config = api.requestInterceptor.fulfilled?.({ url: endpoints.urls.list, headers: {} });
 
     await expect(
-      api.responseInterceptor.rejected?.({
-        config: { url: endpoints.urls.list, headers: {} },
-        response: { status: 401 },
-      })
-    ).rejects.toThrow('refresh failed');
-
-    expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBeNull();
-    expect(localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)).toBeNull();
-    expect(replace).toHaveBeenCalledWith('/signin');
+      api.responseInterceptor.rejected?.({ config, response: { status: 401 } })
+    ).rejects.toBe(conflict);
+    expect(localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)).toBe('fresh-access');
+    expect(localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)).toBe('same-refresh');
   });
+
+  it.each([undefined, 429, 503])(
+    'preserves credentials when refresh fails temporarily (%s)',
+    async status => {
+      const { raw, api } = await loadHttpClient();
+      localStorage.setItem(STORAGE_KEYS.REFRESH_TOKEN, 'valid-refresh');
+      const failure = status ? { response: { status } } : new Error('offline');
+      raw.instance.post.mockRejectedValue(failure);
+      const config = api.requestInterceptor.fulfilled?.({ url: endpoints.urls.list, headers: {} });
+
+      await expect(
+        api.responseInterceptor.rejected?.({ config, response: { status: 401 } })
+      ).rejects.toBe(failure);
+      expect(api.instance).not.toHaveBeenCalled();
+      expect(localStorage.getItem(STORAGE_KEYS.REFRESH_TOKEN)).toBe('valid-refresh');
+    }
+  );
 });

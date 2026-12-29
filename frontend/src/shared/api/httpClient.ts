@@ -1,4 +1,4 @@
-import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
+import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import {
   CLIENT_TRACE_ID_HEADER,
   defaultHttpClientConfig,
@@ -15,73 +15,59 @@ import { loggerSessionId } from '@/shared/lib/logger';
 const rawAxios = axios.create(defaultHttpClientConfig);
 const axiosInstance = axios.create(defaultHttpClientConfig);
 
-const attachRequestContext = (config: InternalAxiosRequestConfig): InternalAxiosRequestConfig => {
-  if (config.headers) {
-    config.headers[CLIENT_TRACE_ID_HEADER] = loggerSessionId;
-  }
+// Keep the session snapshot out of HTTP headers, serialized errors and telemetry.
+const requestSessions = new WeakMap<InternalAxiosRequestConfig, string | null>();
 
+function attachTrace(config: InternalAxiosRequestConfig) {
+  config.headers[CLIENT_TRACE_ID_HEADER] = loggerSessionId;
   return config;
-};
+}
 
-rawAxios.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => attachRequestContext(config),
-  (error: AxiosError) => Promise.reject(error)
-);
+function sessionChanged(config: InternalAxiosRequestConfig) {
+  return requestSessions.has(config) && requestSessions.get(config) !== storage.getRefreshToken();
+}
 
-// Request interceptor to add shared trace context and access token headers
+rawAxios.interceptors.request.use(attachTrace);
+
 axiosInstance.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    attachRequestContext(config);
-
+  config => {
     if (!isAuthRequest(config.url)) {
+      requestSessions.set(config, storage.getRefreshToken());
       const accessToken = storage.getAccessToken();
-      if (accessToken && config.headers) {
-        config.headers.Authorization = `Bearer ${accessToken}`;
-      }
+      if (accessToken) config.headers.Authorization = `Bearer ${accessToken}`;
     }
-
-    return config;
+    return attachTrace(config);
   },
-  (error: AxiosError) => Promise.reject(error)
+  error => {
+    throw error;
+  },
+  // Capture credentials at dispatch, including when retrying a refreshed request.
+  { synchronous: true }
 );
 
-// Response interceptor to handle token refresh
 axiosInstance.interceptors.response.use(
-  response => response,
+  response => {
+    if (sessionChanged(response.config)) throw new Error('Session changed during request');
+    return response;
+  },
   async (error: AxiosError) => {
-    const originalRequest = error.config as RetryableRequestConfig | undefined;
-    const refreshToken = storage.getRefreshToken();
-
+    const request = error.config as RetryableRequestConfig | undefined;
     if (
-      !originalRequest ||
+      !request ||
       error.response?.status !== 401 ||
-      originalRequest._retry ||
-      isAuthRequest(originalRequest.url)
+      request._retry ||
+      isAuthRequest(request.url) ||
+      sessionChanged(request)
     ) {
-      return Promise.reject(error);
+      throw error;
     }
 
-    if (!refreshToken) {
-      await refreshFailedSession(originalRequest.url, error, refreshToken);
-      return Promise.reject(error);
+    if (!storage.getRefreshToken()) {
+      refreshFailedSession(request.url, error, null);
+      throw error;
     }
 
-    try {
-      const retriedResponse = await refreshAccessTokenForRequest(
-        axiosInstance,
-        rawAxios,
-        originalRequest
-      );
-
-      if (!retriedResponse) {
-        return Promise.reject(error);
-      }
-
-      return retriedResponse;
-    } catch (refreshError) {
-      await refreshFailedSession(originalRequest.url, refreshError, refreshToken);
-      return Promise.reject(refreshError);
-    }
+    return refreshAccessTokenForRequest(axiosInstance, rawAxios, request);
   }
 );
 

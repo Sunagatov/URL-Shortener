@@ -4,15 +4,17 @@ import { storage } from '@/shared/auth/storage';
 import { endpoints } from '@/shared/api/endpoints';
 import { redirectToSignIn } from '@/shared/lib/authRedirect';
 import { logger } from '@/shared/lib/logger';
-import { isAuthRequest } from '@/shared/api/httpClientConfig';
+import { getApiErrorStatus } from '@/shared/lib/apiErrors';
+
+type RefreshedTokens = Pick<AuthTokens, 'accessToken'> & { refreshToken?: string };
 
 export type RetryableRequestConfig = InternalAxiosRequestConfig & {
   _retry?: boolean;
 };
 
-const refreshTokenRequests = new Map<string, Promise<AuthTokens>>();
+const refreshTokenRequests = new Map<string, Promise<RefreshedTokens>>();
 
-export async function refreshFailedSession(
+export function refreshFailedSession(
   path?: string,
   error?: unknown,
   expectedRefreshToken?: string | null
@@ -37,9 +39,7 @@ export async function refreshAccessTokenForRequest(
 ) {
   const refreshToken = storage.getRefreshToken();
 
-  if (!refreshToken || isAuthRequest(originalRequest.url)) {
-    return null;
-  }
+  if (!refreshToken) throw new Error('Session changed before refreshing');
 
   originalRequest._retry = true;
   logger.warn('frontend.auth.access_token_expired', {
@@ -47,10 +47,19 @@ export async function refreshAccessTokenForRequest(
     status: 401,
   });
 
-  const { accessToken: newAccessToken, refreshToken: newRefreshToken } = await refreshTokens(
-    rawAxios,
-    refreshToken
-  );
+  // Only the refresh endpoint can establish that the session is invalid.
+  // A failed replay (for example, an edit conflict) belongs to the caller.
+  let tokens: RefreshedTokens;
+  try {
+    tokens = await refreshTokens(rawAxios, refreshToken);
+  } catch (error) {
+    const status = getApiErrorStatus(error);
+    if (status === 401 || status === 404) {
+      refreshFailedSession(originalRequest.url, error, refreshToken);
+    }
+    throw error;
+  }
+  const { accessToken: newAccessToken, refreshToken: newRefreshToken } = tokens;
 
   const currentRefreshToken = storage.getRefreshToken();
   if (
@@ -63,6 +72,7 @@ export async function refreshAccessTokenForRequest(
     logger.error('frontend.auth.refresh_missing_access_token', {
       path: originalRequest.url,
     });
+    refreshFailedSession(originalRequest.url, undefined, refreshToken);
     throw new Error('Refresh endpoint did not return a new access token');
   }
 
@@ -83,12 +93,12 @@ export async function refreshAccessTokenForRequest(
   return axiosInstance(originalRequest);
 }
 
-function refreshTokens(rawAxios: AxiosInstance, refreshToken: string): Promise<AuthTokens> {
+function refreshTokens(rawAxios: AxiosInstance, refreshToken: string): Promise<RefreshedTokens> {
   const pending = refreshTokenRequests.get(refreshToken);
   if (pending) return pending;
   const request = rawAxios
-    .post(endpoints.auth.refresh, { refreshToken })
-    .then(response => response.data as AuthTokens)
+    .post<RefreshedTokens>(endpoints.auth.refresh, { refreshToken })
+    .then(response => response.data)
     .finally(() => {
       refreshTokenRequests.delete(refreshToken);
     });
