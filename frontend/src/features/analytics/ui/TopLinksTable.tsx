@@ -28,7 +28,7 @@ export function TopLinksTable({ topLinks }: TopLinksTableProps) {
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium text-[color:var(--text-secondary)]">
-                    {item.originalUrl}
+                    {item.originalUrl || 'Link unavailable'}
                   </p>
                   <p
                     className="truncate text-[10px] text-[color:var(--text-muted)]"
@@ -43,15 +43,17 @@ export function TopLinksTable({ topLinks }: TopLinksTableProps) {
                 >
                   {item.clicksInRange.toLocaleString()}
                 </span>
-                <a
-                  href={item.shortUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-shrink-0 rounded-lg p-1.5 text-[color:var(--text-muted)] transition-all hover:bg-[var(--surface-hover)] hover:text-[color:var(--text-secondary)]"
-                  aria-label={`Open ${item.urlHash}`}
-                >
-                  <FaExternalLinkAlt className="h-3 w-3" />
-                </a>
+                {item.shortUrl && (
+                  <a
+                    href={item.shortUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-shrink-0 rounded-lg p-1.5 text-[color:var(--text-muted)] transition-all hover:bg-[var(--surface-hover)] hover:text-[color:var(--text-secondary)]"
+                    aria-label={`Open ${item.urlHash}`}
+                  >
+                    <FaExternalLinkAlt className="h-3 w-3" />
+                  </a>
+                )}
               </div>
             ))}
           </div>

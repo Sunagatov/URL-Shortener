@@ -9,9 +9,9 @@ type UrlValueFieldProps = {
   copyValue?: string;
   copiedValue: string | null;
   displayValue?: string;
-  href?: string;
+  href?: string | undefined;
   label: string;
-  onCopy: (url: string) => void | Promise<void>;
+  onCopy?: ((url: string) => void | Promise<void>) | undefined;
   tone?: 'default' | 'primary';
   value: string;
   valueClassName?: string;
@@ -66,19 +66,21 @@ export function UrlValueField({
           </span>
         )}
         <div className="flex shrink-0 items-center gap-1">
-          <UrlCopyButton
-            copied={copiedValue === effectiveCopyValue}
-            onCopy={() => {
-              void onCopy(effectiveCopyValue);
-            }}
-            primary={tone === 'primary'}
-            title="Copy"
-          />
+          {onCopy && (
+            <UrlCopyButton
+              copied={copiedValue === effectiveCopyValue}
+              onCopy={() => {
+                void onCopy(effectiveCopyValue);
+              }}
+              primary={tone === 'primary'}
+              title="Copy"
+            />
+          )}
           {href ? (
             <UrlExternalLinkButton href={href} primary={tone === 'primary'} title="Open" />
           ) : null}
         </div>
-        {copiedValue === effectiveCopyValue ? (
+        {onCopy && copiedValue === effectiveCopyValue ? (
           <Tooltip content={`${effectiveCopyValue} copied!`}>
             <span className="max-w-[8.5rem] shrink truncate text-[10px] font-medium text-[color:var(--avatar-text)] sm:max-w-[12rem]">
               {effectiveCopyValue} copied!

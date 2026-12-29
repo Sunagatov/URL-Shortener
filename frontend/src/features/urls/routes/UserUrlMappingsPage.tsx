@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AccountPageHeader,
@@ -6,11 +6,11 @@ import {
   AccountPageLoadingState,
 } from '@/app/layout/AccountPageLayout';
 import { routes } from '@/app/routes';
-import { deleteUrl, getAllUserUrls } from '@/features/urls/api/urlsApi';
+import { deleteUrl } from '@/features/urls/api/urlsApi';
 import { PAGE_SIZE } from '@/shared/lib/urlMappings';
 import { urlCopyMessages, urlDeleteMessages } from '@/features/urls/lib/urlMessages';
 import { useUrlMappingsSelection } from '@/features/urls/model/useUrlMappingsSelection';
-import type { UrlMapping } from '@/features/urls/types/url';
+import { useUserUrls } from '@/shared/api/useUserUrls';
 import { UrlMappingsEmptyState } from '@/features/urls/ui/UrlMappingsEmptyState';
 import { UrlMappingsGrid } from '@/features/urls/ui/UrlMappingsGrid';
 import { UrlMappingsPagination } from '@/features/urls/ui/UrlMappingsPagination';
@@ -27,35 +27,21 @@ const UserUrlMappingsPage: React.FC = () => {
   const navigate = useNavigate();
   const toast = useToast();
   const { copiedValue, copyValue } = useClipboard();
-  const [allMappings, setAllMappings] = useState<UrlMapping[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const {
+    mappings: allMappings,
+    setMappings: setAllMappings,
+    isLoading,
+    error: pageError,
+    setError: setPageError,
+    refetch: fetchMappings,
+  } = useUserUrls(Infinity);
   const [search, setSearch] = useState('');
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
   const [requestedPage, setRequestedPage] = useState(0);
-  const [pageError, setPageError] = useState<string | null>(null);
   const [deletingHash, setDeletingHash] = useState<string | null>(null);
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
   const [pendingDeleteHash, setPendingDeleteHash] = useState<string | null>(null);
   const isSearchMode = search.trim().length > 0;
-
-  const fetchMappings = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const data = await getAllUserUrls();
-      setAllMappings(data);
-      setPageError(null);
-    } catch (error: unknown) {
-      const message = getApiErrorMessage(error, 'Failed to fetch URL mappings.');
-      setPageError(message);
-      toast.error(message);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    void fetchMappings();
-  }, [fetchMappings]);
 
   const changeSearch = (value: string) => {
     setSearch(value);
@@ -83,12 +69,13 @@ const UserUrlMappingsPage: React.FC = () => {
   const totalElements = filteredAndSorted.length;
   const displayTotalPages = Math.ceil(totalElements / PAGE_SIZE);
   const clientPage = Math.min(requestedPage, Math.max(displayTotalPages - 1, 0));
-  const displayMappings = filteredAndSorted.slice(
-    clientPage * PAGE_SIZE,
-    (clientPage + 1) * PAGE_SIZE
+  const displayMappings = useMemo(
+    () => filteredAndSorted.slice(clientPage * PAGE_SIZE, (clientPage + 1) * PAGE_SIZE),
+    [clientPage, filteredAndSorted]
   );
 
   const {
+    canSelect,
     isAllSelected,
     isBulkDeleting,
     isSelectMode,
@@ -194,7 +181,7 @@ const UserUrlMappingsPage: React.FC = () => {
         description="Manage and track your shortened links"
         actions={
           <div className="flex items-center gap-2">
-            {totalElements > 0 ? (
+            {canSelect || isSelectMode ? (
               <Button
                 onClick={toggleSelectMode}
                 variant={isSelectMode ? 'ghost' : 'secondary'}
@@ -278,6 +265,7 @@ const UserUrlMappingsPage: React.FC = () => {
 
       {isSelectMode ? (
         <UrlMappingsSelectionBar
+          canSelect={canSelect}
           isAllSelected={isAllSelected}
           onDelete={() => setShowBulkConfirm(true)}
           onToggleSelectAll={toggleSelectAll}

@@ -85,6 +85,17 @@ This project communicates with the URL Shortener backend via REST API.
 
 ---
 
+## Account and link state
+
+Replacing a signed-in session resets account views and creation drafts. Refreshing
+only the access token keeps the draft. The dashboard and My URLs cancel superseded
+loads and collapse duplicate hashes across pages. Offset pagination can still skip
+rows during concurrent deletes. Refresh to resync the list.
+
+Disabled links remain visible with their status and are excluded from bulk actions.
+Destination icons are local so opening the list does not send domains to a favicon
+service. Historical analytics rows without a current URL show “Link unavailable”.
+
 ## Project structure
 
 The frontend uses a feature-first structure. Code is grouped by product area such as authentication, account management, and URL management instead of global technical layers.

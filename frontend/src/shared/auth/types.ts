@@ -16,6 +16,7 @@ export interface AuthTokens {
 
 export interface AuthContextType {
   isAuthenticated: boolean;
+  sessionVersion: number;
   user: User | null;
   login: (tokens: AuthTokens, user: User | null, rememberMe?: boolean) => void;
   updateUser: (user: User) => void;

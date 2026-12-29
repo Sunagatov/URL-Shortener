@@ -5,58 +5,59 @@ export type SelectionSet = Set<string>;
 
 export function useUrlMappingsSelection(displayMappings: UrlMapping[]) {
   const [isSelectMode, setIsSelectMode] = useState(false);
-  const [selectedHashes, setSelectedHashes] = useState<SelectionSet>(new Set());
+  const [selection, setSelectedHashes] = useState<SelectionSet>(new Set());
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
-  const visibleHashes = useMemo(
-    () => new Set(displayMappings.map(mapping => mapping.urlHash)),
+  const selectableHashes = useMemo(
+    () =>
+      new Set(displayMappings.filter(mapping => !mapping.disabled).map(mapping => mapping.urlHash)),
     [displayMappings]
   );
 
+  // Never offer to retry a deletion for an item no longer on this page.
+  const selectedHashes = useMemo(
+    () => new Set([...selection].filter(hash => selectableHashes.has(hash))),
+    [selection, selectableHashes]
+  );
   useEffect(() => {
-    setSelectedHashes(current => {
-      const next = new Set([...current].filter(hash => visibleHashes.has(hash)));
-
-      return next.size === current.size ? current : next;
-    });
-  }, [visibleHashes]);
+    if (selection.size !== selectedHashes.size) setSelectedHashes(selectedHashes);
+  }, [selection, selectedHashes]);
 
   const toggleSelectMode = useCallback(() => {
     setIsSelectMode(current => !current);
     setSelectedHashes(new Set());
   }, []);
 
-  const toggleSelect = useCallback((hash: string) => {
-    setSelectedHashes(current => {
-      const next = new Set(current);
+  const toggleSelect = useCallback(
+    (hash: string) => {
+      if (!selectableHashes.has(hash)) return;
+      setSelectedHashes(current => {
+        const next = new Set(current);
 
-      if (next.has(hash)) {
-        next.delete(hash);
-      } else {
-        next.add(hash);
-      }
+        if (next.has(hash)) {
+          next.delete(hash);
+        } else {
+          next.add(hash);
+        }
 
-      return next;
-    });
-  }, []);
+        return next;
+      });
+    },
+    [selectableHashes]
+  );
 
-  const isAllSelected =
-    displayMappings.length > 0 &&
-    displayMappings.every(mapping => selectedHashes.has(mapping.urlHash));
+  const canSelect = selectableHashes.size > 0;
+  const isAllSelected = canSelect && [...selectableHashes].every(hash => selectedHashes.has(hash));
 
   const toggleSelectAll = useCallback(() => {
-    if (isAllSelected) {
-      setSelectedHashes(new Set());
-      return;
-    }
-
-    setSelectedHashes(new Set(displayMappings.map(mapping => mapping.urlHash)));
-  }, [displayMappings, isAllSelected]);
+    setSelectedHashes(isAllSelected ? new Set() : new Set(selectableHashes));
+  }, [selectableHashes, isAllSelected]);
 
   return {
     clearSelection: () => {
       setSelectedHashes(new Set());
       setIsSelectMode(false);
     },
+    canSelect,
     isAllSelected,
     isBulkDeleting,
     isSelectMode,

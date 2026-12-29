@@ -124,6 +124,7 @@ export const DashboardRecentUrlsPanel: React.FC<{
         : recentUrls.map(mapping => (
             <button
               key={mapping.urlHash}
+              disabled={mapping.disabled}
               type="button"
               onClick={() => onOpenDetails(mapping.urlHash)}
               className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[var(--card-bg)]"
@@ -136,7 +137,7 @@ export const DashboardRecentUrlsPanel: React.FC<{
                   {mapping.domain}
                 </p>
                 <p className="truncate text-xs text-[color:var(--text-muted)]">
-                  .../{mapping.shortSlug}
+                  {mapping.disabled && 'Disabled · '}.../{mapping.shortSlug}
                 </p>
               </div>
               <div className="text-right">

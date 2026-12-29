@@ -11,6 +11,7 @@ export type DashboardActivityItem = {
 };
 
 export type DashboardRecentUrlItem = {
+  disabled: boolean;
   clickCount: number;
   createdAtLabel: string;
   domain: string;

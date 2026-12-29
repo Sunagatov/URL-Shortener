@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AccountPageLoadingState } from '@/app/layout/AccountPageLayout';
 import { MainLayout } from '@/app/layout/MainLayout';
+import { useAuth } from '@/shared/auth/useAuth';
 import { routes } from '@/app/routes';
 import { AuthRoute } from '@/features/auth/routes/AuthRoute';
 import SignInPage from '@/features/auth/routes/SignInPage';
@@ -52,12 +53,13 @@ const protectedRoutes = [
 
 function AppRoutes() {
   const location = useLocation();
+  const { sessionVersion } = useAuth();
 
   return (
     <MainLayout>
       <div key={location.pathname} className="route-transition">
         <Routes location={location}>
-          <Route path={routes.home} element={<UrlShortenerPage />} />
+          <Route path={routes.home} element={<UrlShortenerPage key={sessionVersion} />} />
           <Route path={routes.abuse} element={<AbuseReportPage />} />
           <Route path={routes.googleCallback} element={<GoogleCallbackPage />} />
           <Route path={routes.forgotPassword} element={<ForgotPasswordPage />} />

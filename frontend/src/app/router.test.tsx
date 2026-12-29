@@ -31,6 +31,7 @@ const mockUseAuth = vi.mocked(useAuth);
 
 const authValue = (overrides: Partial<AuthContextType>): AuthContextType => ({
   isAuthenticated: false,
+  sessionVersion: 0,
   user: null,
   login: vi.fn(),
   updateUser: vi.fn(),

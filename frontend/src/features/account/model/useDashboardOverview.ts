@@ -1,16 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { formatUrlDate, getDomainLabel, getShortUrlSlug } from '@/shared/lib/urlMappings';
-import {
-  getUserUrlsUpTo,
-  type UrlMapping as DashboardUrlMapping,
-} from '@/shared/api/urlMappingsApi';
+import { useUserUrls } from '@/shared/api/useUserUrls';
+import type { UrlMapping as DashboardUrlMapping } from '@/shared/api/urlMappingsApi';
 import type {
   DashboardActivityItem,
   DashboardRecentUrlItem,
   DashboardStat,
 } from '@/features/account/types/dashboard';
-import { getApiErrorMessage } from '@/shared/lib/apiErrors';
-import { useToast } from '@/shared/ui';
 
 const DASHBOARD_SAMPLE_SIZE = 120;
 
@@ -43,41 +39,17 @@ function buildActivity(urlMappings: DashboardUrlMapping[]): DashboardActivityIte
       primary: hasClicks
         ? `${domain} generated ${mapping.clickCount} ${mapping.clickCount === 1 ? 'click' : 'clicks'}`
         : `${domain} was shortened`,
-      secondary: hasClicks
-        ? 'Short link is active and collecting traffic'
-        : 'Created recently and ready to share',
+      secondary: mapping.disabled
+        ? 'Disabled'
+        : hasClicks
+          ? 'Short link is active and collecting traffic'
+          : 'Created recently and ready to share',
     };
   });
 }
 
 export function useDashboardOverview() {
-  const toast = useToast();
-  const [urlMappings, setUrlMappings] = useState<DashboardUrlMapping[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchOverview = useCallback(async () => {
-    try {
-      setIsLoading(true);
-      const mappings = await getUserUrlsUpTo(DASHBOARD_SAMPLE_SIZE);
-      setUrlMappings(
-        [...mappings].sort(
-          (left, right) => new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime()
-        )
-      );
-      setError(null);
-    } catch (requestError: unknown) {
-      const message = getApiErrorMessage(requestError, 'Failed to load dashboard activity.');
-      setError(message);
-      toast.error(message);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [toast]);
-
-  useEffect(() => {
-    void fetchOverview();
-  }, [fetchOverview]);
+  const { mappings: urlMappings, isLoading, error, refetch } = useUserUrls(DASHBOARD_SAMPLE_SIZE);
 
   const summary = useMemo(() => {
     const totalUrls = urlMappings.length;
@@ -115,6 +87,7 @@ export function useDashboardOverview() {
     return {
       activity: buildActivity(urlMappings),
       recentUrls: urlMappings.slice(0, 5).map<DashboardRecentUrlItem>(mapping => ({
+        disabled: Boolean(mapping.disabled),
         clickCount: mapping.clickCount,
         createdAtLabel: formatUrlDate(mapping.createdAt),
         domain: getDomainLabel(mapping.originalUrl),
@@ -128,7 +101,7 @@ export function useDashboardOverview() {
   return {
     error,
     isLoading,
-    refetch: fetchOverview,
+    refetch,
     ...summary,
   };
 }

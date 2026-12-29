@@ -49,3 +49,35 @@ describe('dashboard error recovery', () => {
     expect(getUserUrlsUpTo).toHaveBeenCalledTimes(2);
   });
 });
+
+it('ignores a superseded request and reports disabled links without losing their history', async () => {
+  let rejectOld!: (reason: Error) => void;
+  vi.mocked(getUserUrlsUpTo)
+    .mockReset()
+    .mockImplementationOnce(
+      () =>
+        new Promise((_, reject) => {
+          rejectOld = reject;
+        })
+    )
+    .mockResolvedValueOnce([
+      {
+        urlHash: 'blocked',
+        shortUrl: 'https://example.org/blocked',
+        originalUrl: 'https://example.com/article',
+        disabled: true,
+        createdAt: '2026-01-01T00:00:00Z',
+        expirationDate: '2027-01-01T00:00:00Z',
+        clickCount: 3,
+        qrScanCount: 0,
+      },
+    ]);
+  const { result } = renderHook(useDashboardOverview, { wrapper: ToastProvider });
+  const signal = vi.mocked(getUserUrlsUpTo).mock.calls[0][1];
+  await act(() => result.current.refetch());
+  expect(signal?.aborted).toBe(true);
+  await act(async () => rejectOld(new Error('stale')));
+  expect(result.current.error).toBeNull();
+  expect(result.current.activity[0].secondary).toBe('Disabled');
+  expect(result.current.recentUrls[0]).toMatchObject({ disabled: true, clickCount: 3 });
+});

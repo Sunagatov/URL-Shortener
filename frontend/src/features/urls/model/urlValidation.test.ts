@@ -49,3 +49,11 @@ describe('createUrlSchema', () => {
     expect(result.data.daysCount).toBeUndefined();
   });
 });
+
+it('enforces the API length limit on the serialized destination', () => {
+  const prefix = 'https://example.com/';
+  const originalUrl = prefix.padEnd(2048, 'a');
+  expect(createUrlSchema.safeParse({ originalUrl }).success).toBe(true);
+  expect(createUrlSchema.safeParse({ originalUrl: originalUrl + 'b' }).success).toBe(false);
+  expect(createUrlSchema.safeParse({ originalUrl: prefix + 'é'.repeat(400) }).success).toBe(false);
+});

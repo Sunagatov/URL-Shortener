@@ -10,7 +10,8 @@ export const createUrlSchema = z.object({
     .min(1, 'URL is required')
     .url('Please enter a valid URL')
     .refine(isSafeDestinationUrl, unsafeDestinationMessage)
-    .transform(value => new URL(value).href),
+    .transform(value => new URL(value).href)
+    .pipe(z.string().max(2048, 'URL must be at most 2048 characters after encoding')),
   daysCount: z.preprocess(
     value => (value === '' ? undefined : value),
     z.coerce.number().int().min(1).max(365).optional()

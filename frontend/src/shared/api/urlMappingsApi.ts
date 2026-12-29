@@ -65,30 +65,39 @@ export async function createUrl(data: CreateUrlRequest): Promise<{ shortUrl: str
   };
 }
 
-export async function getUserUrls(page = 0, size = 6): Promise<PaginatedResponse<UrlMapping>> {
+export async function getUserUrls(
+  page = 0,
+  size = 6,
+  signal?: AbortSignal
+): Promise<PaginatedResponse<UrlMapping>> {
   const response = await httpClient.get(endpoints.urls.list, {
     params: { page, size },
+    signal,
   });
 
   return normalizeUrlMappingsPage(response.data);
 }
 
-export async function getUserUrlsUpTo(limit: number): Promise<UrlMapping[]> {
+export async function getUserUrlsUpTo(limit: number, signal?: AbortSignal): Promise<UrlMapping[]> {
   if (limit <= 0) return [];
 
   // Spring calculates the offset as page * size, including the last page.
   const size = Math.min(limit, MAX_USER_URLS_PAGE_SIZE);
-  const mappings: UrlMapping[] = [];
-  for (let page = 0; mappings.length < limit; page++) {
-    const { content, totalPages } = await getUserUrls(page, size);
-    mappings.push(...content.slice(0, limit - mappings.length));
-    if (!content.length || page + 1 >= totalPages) break;
+  // Inserts between offset-based pages can repeat the last row of a page.
+  // Bound the walk to the initial page count, even if the collection grows.
+  const mappings = new Map<string, UrlMapping>();
+  let pages = Infinity;
+  for (let page = 0; page < pages && mappings.size < limit; page++) {
+    signal?.throwIfAborted();
+    const { content, totalPages } = await getUserUrls(page, size, signal);
+    if (!content.length) break;
+    pages = Math.min(pages, totalPages);
+    for (const mapping of content) {
+      mappings.set(mapping.urlHash, mapping);
+      if (mappings.size === limit) break;
+    }
   }
-  return mappings;
-}
-
-export function getAllUserUrls(): Promise<UrlMapping[]> {
-  return getUserUrlsUpTo(Infinity);
+  return [...mappings.values()];
 }
 
 export async function getUrlDetails(hash: string, signal?: AbortSignal): Promise<UrlMapping> {

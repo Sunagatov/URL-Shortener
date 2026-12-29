@@ -7,11 +7,23 @@ import { endpoints } from '@/shared/api/endpoints';
 export const AuthContext = createContext<AuthContextType | null>(null);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [user, setUser] = useState<User | null>(() => storage.getUser());
+  const [user, setUser] = useState<User | null>(() =>
+    storage.hasValidTokens() ? storage.getUser() : null
+  );
   const [isAuthenticated, setIsAuthenticated] = useState(() => storage.hasValidTokens());
 
+  const [sessionVersion, setSessionVersion] = useState(0);
+
   useEffect(() => {
+    let currentSession = storage.getRefreshToken();
     const reconcileSession = () => {
+      const nextSession = storage.getRefreshToken();
+      if (nextSession !== currentSession) {
+        // A replacement login can leave isAuthenticated true. Invalidate account
+        // state without exposing a token in context or React keys.
+        currentSession = nextSession;
+        setSessionVersion(version => version + 1);
+      }
       const authenticated = storage.hasValidTokens();
       setIsAuthenticated(authenticated);
       setUser(authenticated ? storage.getUser() : null);
@@ -19,10 +31,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, reconcileSession);
     window.addEventListener('storage', reconcileSession);
     window.addEventListener('focus', reconcileSession);
+    window.addEventListener('pageshow', reconcileSession);
     return () => {
       window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, reconcileSession);
       window.removeEventListener('storage', reconcileSession);
       window.removeEventListener('focus', reconcileSession);
+      window.removeEventListener('pageshow', reconcileSession);
     };
   }, []);
 
@@ -62,13 +76,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const value = useMemo<AuthContextType>(
     () => ({
       isAuthenticated,
+      sessionVersion,
       user,
       login,
       updateUser,
       logout,
       clearSession,
     }),
-    [isAuthenticated, user, login, logout, updateUser, clearSession]
+    [isAuthenticated, sessionVersion, user, login, logout, updateUser, clearSession]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

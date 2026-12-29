@@ -1,9 +1,7 @@
-import type { MouseEvent } from 'react';
-import { useState } from 'react';
 import { FaCheck, FaExternalLinkAlt, FaTrash } from 'react-icons/fa';
 import { getDomainLabel } from '@/shared/lib/urlMappings';
 import type { UrlMapping } from '@/features/urls/types/url';
-import { UrlFallbackIcon, UrlFavicon } from '@/features/urls/ui/UrlSurfacePrimitives';
+import { UrlLinkIcon } from '@/features/urls/ui/UrlSurfacePrimitives';
 import { UrlValueField } from '@/features/urls/ui/UrlValueField';
 import { Tooltip } from '@/shared/ui';
 
@@ -20,19 +18,6 @@ interface UrlMappingCardProps {
   onToggleSelect?: () => void;
 }
 
-function getSparkHeights(urlHash: string): number[] {
-  return Array.from({ length: 6 }, (_, i) => {
-    const code = urlHash.charCodeAt(i % urlHash.length);
-    return 2 + (code % 9); // 2–10 px, deterministic per URL
-  });
-}
-
-const FaviconImage = ({ domain }: { domain: string }) => {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <UrlFallbackIcon />;
-  return <UrlFavicon domain={domain} onError={() => setFailed(true)} />;
-};
-
 export const UrlMappingCard = ({
   copiedUrl,
   formatDate,
@@ -48,14 +33,11 @@ export const UrlMappingCard = ({
   const domain = getDomainLabel(mapping.originalUrl);
   const shortDisplay = mapping.shortUrl.replace(/^https?:\/\//, '');
   const clickCountLabel = `${mapping.clickCount} ${mapping.clickCount === 1 ? 'click' : 'clicks'}`;
-  const sparkHeights = getSparkHeights(mapping.urlHash);
-
-  const stopPropagation = (event: MouseEvent) => event.stopPropagation();
   const handleCardClick = isSelectMode ? onToggleSelect : onDetails;
 
   return (
     <div
-      className={`group cursor-pointer overflow-hidden rounded-2xl border transition-all duration-200 ${
+      className={`group overflow-hidden rounded-2xl border transition-all duration-200 ${
         isSelectMode && isSelected
           ? 'border-blue-500/50 bg-blue-900/10 ring-1 ring-blue-500/30'
           : 'border-[color:var(--card-border)] bg-[var(--card-bg)] hover:border-blue-500/25 hover:bg-[var(--surface-hover)]'
@@ -65,14 +47,19 @@ export const UrlMappingCard = ({
       <div className="flex items-center gap-3 border-b border-[color:var(--border)] px-5 py-3.5">
         <button
           type="button"
+          disabled={mapping.disabled}
           aria-label={
-            isSelectMode ? `Toggle selection for ${domain}` : `Open details for ${domain}`
+            mapping.disabled
+              ? `Disabled link for ${domain}`
+              : isSelectMode
+                ? `Toggle selection for ${domain}`
+                : `Open details for ${domain}`
           }
           aria-pressed={isSelectMode ? isSelected : undefined}
           onClick={handleCardClick}
           className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
         >
-          {isSelectMode ? (
+          {isSelectMode && !mapping.disabled ? (
             <span
               className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border-2 transition-all duration-150 ${
                 isSelected
@@ -84,7 +71,7 @@ export const UrlMappingCard = ({
             </span>
           ) : (
             <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl border border-[color:var(--avatar-border)] bg-[var(--avatar-bg)]">
-              <FaviconImage domain={domain} />
+              <UrlLinkIcon />
             </span>
           )}
 
@@ -98,31 +85,23 @@ export const UrlMappingCard = ({
           </span>
         </button>
 
-        {/* Click count + sparkbar + actions */}
         <div className="flex items-center gap-2">
           <div className="flex flex-col items-end gap-1.5">
             <span className="rounded-full border border-[color:var(--border)] bg-[var(--card-bg)] px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:var(--text-muted)]">
               {clickCountLabel}
             </span>
-            <div className="flex items-end gap-[2px]" style={{ height: '10px' }}>
-              {sparkHeights.map((h, i) => (
-                <div
-                  key={i}
-                  className="w-[3px] rounded-sm bg-blue-400/30"
-                  style={{ height: `${h}px` }}
-                />
-              ))}
-            </div>
+            {mapping.disabled && (
+              <span className="text-xs text-[color:var(--danger-text)]">Disabled</span>
+            )}
           </div>
 
-          {!isSelectMode && (
+          {!isSelectMode && !mapping.disabled && (
             <>
               <Tooltip content="Open short URL">
                 <a
                   href={mapping.shortUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={stopPropagation}
                   className="rounded-lg p-2 text-[color:var(--text-muted)] transition-all hover:bg-[var(--badge-bg)] hover:text-[color:var(--avatar-text)]"
                   aria-label={`Open short URL ${mapping.shortUrl}`}
                 >
@@ -132,10 +111,7 @@ export const UrlMappingCard = ({
               <Tooltip content="Delete URL">
                 <button
                   type="button"
-                  onClick={event => {
-                    event.stopPropagation();
-                    onDelete();
-                  }}
+                  onClick={onDelete}
                   disabled={isDeleting}
                   className="rounded-lg p-2 text-[color:var(--danger-text)] transition-all hover:bg-[var(--danger-bg)] hover:text-[color:var(--danger-text)] disabled:opacity-40"
                   aria-label="Delete URL"
@@ -151,31 +127,27 @@ export const UrlMappingCard = ({
 
       {/* ── Body ───────────────────────────────────────────── */}
       <div className="space-y-3 px-5 py-4">
-        <div onClick={stopPropagation}>
-          <UrlValueField
-            copyValue={mapping.shortUrl}
-            copiedValue={copiedUrl}
-            displayValue={shortDisplay}
-            href={mapping.shortUrl}
-            label="Short URL"
-            onCopy={onCopy}
-            tone="primary"
-            value={mapping.shortUrl}
-            valueClassName="text-sm"
-            valueLabel={mapping.shortUrl}
-          />
-        </div>
+        <UrlValueField
+          copyValue={mapping.shortUrl}
+          copiedValue={copiedUrl}
+          displayValue={shortDisplay}
+          href={mapping.disabled ? undefined : mapping.shortUrl}
+          label="Short URL"
+          onCopy={mapping.disabled ? undefined : onCopy}
+          tone="primary"
+          value={mapping.shortUrl}
+          valueClassName="text-sm"
+          valueLabel={mapping.shortUrl}
+        />
 
-        <div onClick={stopPropagation}>
-          <UrlValueField
-            copiedValue={copiedUrl}
-            label="Original URL"
-            onCopy={onCopy}
-            value={mapping.originalUrl}
-            valueClassName="text-xs"
-            valueLabel={mapping.originalUrl}
-          />
-        </div>
+        <UrlValueField
+          copiedValue={copiedUrl}
+          label="Original URL"
+          onCopy={onCopy}
+          value={mapping.originalUrl}
+          valueClassName="text-xs"
+          valueLabel={mapping.originalUrl}
+        />
 
         {mapping.expirationDate && (
           <div className="flex items-center gap-2 rounded-xl border border-amber-500/15 bg-amber-900/15 px-3 py-2">

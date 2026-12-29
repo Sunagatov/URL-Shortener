@@ -10,7 +10,7 @@ interface AuthRouteProps {
 }
 
 export const AuthRoute: React.FC<AuthRouteProps> = ({ access, children }) => {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, sessionVersion } = useAuth();
   const [openedWhileSignedOut] = useState(!isAuthenticated);
   const location = useLocation();
 
@@ -19,9 +19,12 @@ export const AuthRoute: React.FC<AuthRouteProps> = ({ access, children }) => {
   }
 
   if (access === 'guest' && isAuthenticated) {
-    const verificationDestination = (location.state as { destination?: string } | null)?.destination;
+    const verificationDestination = (location.state as { destination?: string } | null)
+      ?.destination;
     const completedAuthDestination =
-      location.pathname === routes.verifyEmail ? verificationDestination ?? routes.dashboard : routes.home;
+      location.pathname === routes.verifyEmail
+        ? (verificationDestination ?? routes.dashboard)
+        : routes.home;
     const destination = getAuthDestination(
       location.state,
       openedWhileSignedOut ? completedAuthDestination : routes.dashboard
@@ -30,5 +33,9 @@ export const AuthRoute: React.FC<AuthRouteProps> = ({ access, children }) => {
     return <Navigate to={destination} replace />;
   }
 
-  return <>{children}</>;
+  return (
+    <React.Fragment key={access === 'protected' ? sessionVersion : undefined}>
+      {children}
+    </React.Fragment>
+  );
 };

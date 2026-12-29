@@ -33,12 +33,29 @@ test.describe('URL Shortening Flow', () => {
     expect(redirect.headers().location).toBe(longUrl);
 
     const hash = new URL(shortUrl).pathname.split('/').pop();
-    await page.goto(`/account/url-mappings/${hash}`);
+    const faviconRequests: string[] = [];
+    await page.route('**/s2/favicons**', route => {
+      faviconRequests.push(route.request().url());
+      return route.abort();
+    });
+    const footer = page.getByRole('contentinfo');
+    await footer.getByRole('link', { name: 'My URLs' }).click();
+    const details = page.getByRole('button', { name: 'Open details for example.com' });
+    await expect(details).toBeVisible();
+    await page.unroute('**/s2/favicons**');
+
+    const summary = page.waitForResponse(response =>
+      new URL(response.url()).pathname === `/api/v1/urls/${hash}/analytics/summary`
+    );
+    await details.click();
+    expect((await summary).ok()).toBeTruthy();
+    await expect(page).toHaveURL(`/account/url-mappings/${hash}`);
+    expect(faviconRequests).toHaveLength(0);
     await expect(page.getByText('Total Visits', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'QR Scans', exact: true }).click();
     await expect(page.getByText('Total QR Scans', { exact: true })).toBeVisible();
 
-    await page.goto('/account/analytics');
+    await footer.getByRole('link', { name: 'Analytics' }).click();
     await expect(page.getByText('Top Performing Links', { exact: true })).toBeVisible();
     await expect(page.getByText('Total Visits', { exact: true })).toBeVisible();
   });

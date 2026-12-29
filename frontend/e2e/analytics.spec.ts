@@ -22,7 +22,9 @@ test('renders analytics data and refreshes the chart when the event filter chang
             { timestamp: '2026-11-06T00:00:00Z', count: 1 },
             { timestamp: '2026-11-07T00:00:00Z', count },
           ] }
-        : { dimension: resource, items: [] };
+        : resource === 'top-links'
+          ? { items: [{ urlHash: 'retired', shortUrl: '', originalUrl: '', clicksInRange: 2 }] }
+          : { dimension: resource, items: [] };
     await route.fulfill({ json: response });
   });
 
@@ -30,6 +32,8 @@ test('renders analytics data and refreshes the chart when the event filter chang
   await expect(page.getByRole('heading', { name: 'Analytics', exact: true })).toBeVisible();
   await expect(page.locator('.recharts-area-area')).toHaveAttribute('d', /.+/);
   await expect(page.getByText('Total Visits', { exact: true })).toBeVisible();
+  await expect(page.getByText('Link unavailable')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Open retired' })).toHaveCount(0);
   const chart = page.locator('.recharts-surface');
   await chart.hover({ position: { x: 100, y: 100 } });
   await expect(page.locator('.recharts-tooltip-wrapper')).toBeVisible();

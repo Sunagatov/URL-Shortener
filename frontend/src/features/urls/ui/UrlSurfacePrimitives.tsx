@@ -1,4 +1,4 @@
-import type { PropsWithChildren, ReactEventHandler, ReactNode } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 import { FaCalendarAlt, FaCheck, FaCopy, FaExternalLinkAlt, FaLink } from 'react-icons/fa';
 import { Tooltip } from '@/shared/ui';
 
@@ -163,25 +163,6 @@ export function UrlMetadataRow({
   );
 }
 
-export function UrlFavicon({
-  domain,
-  onError,
-}: {
-  domain: string;
-  onError?: ReactEventHandler<HTMLImageElement>;
-}) {
-  return (
-    <img
-      src={`https://www.google.com/s2/favicons?domain=${domain}&sz=32`}
-      alt=""
-      width={16}
-      height={16}
-      onError={onError}
-      className="h-4 w-4 object-contain"
-    />
-  );
-}
-
-export function UrlFallbackIcon() {
+export function UrlLinkIcon() {
   return <FaLink className="h-3.5 w-3.5 text-[color:var(--avatar-text)]" />;
 }

@@ -28,6 +28,7 @@ describe('placeholder flows', () => {
   beforeEach(() => {
     mockUseAuth.mockReturnValue({
       isAuthenticated: false,
+      sessionVersion: 0,
       login: vi.fn(),
       logout: vi.fn(),
       clearSession: vi.fn(),
@@ -115,6 +116,7 @@ describe('placeholder flows', () => {
   it('renders a mobile bottom tab bar for authenticated users', () => {
     mockUseAuth.mockReturnValue({
       isAuthenticated: true,
+      sessionVersion: 0,
       login: vi.fn(),
       logout: vi.fn(),
       clearSession: vi.fn(),

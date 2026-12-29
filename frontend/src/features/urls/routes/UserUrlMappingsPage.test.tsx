@@ -2,11 +2,11 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { getVisiblePages } from '@/shared/lib/urlMappings';
-import * as urlsApi from '@/features/urls/api/urlsApi';
+import * as urlsApi from '@/shared/api/urlMappingsApi';
 import UserUrlMappingsPage from '@/features/urls/routes/UserUrlMappingsPage';
 
-vi.mock('@/features/urls/api/urlsApi', () => ({
-  getAllUserUrls: vi.fn(),
+vi.mock('@/shared/api/urlMappingsApi', () => ({
+  getUserUrlsUpTo: vi.fn(),
   deleteUrl: vi.fn(),
 }));
 
@@ -14,7 +14,7 @@ vi.mock('@/features/account/ui/layout/AccountSidebar', () => ({
   default: () => <aside>Side Panel</aside>,
 }));
 
-const mockGetAllUserUrls = vi.mocked(urlsApi.getAllUserUrls);
+const mockGetUserUrls = vi.mocked(urlsApi.getUserUrlsUpTo);
 const mockDeleteUrl = vi.mocked(urlsApi.deleteUrl);
 
 const mapping = {
@@ -37,7 +37,7 @@ describe('getVisiblePages', () => {
 
 describe('UserUrlMappings', () => {
   it('offers a retry instead of claiming that a failed load means no links', async () => {
-    mockGetAllUserUrls
+    mockGetUserUrls
       .mockRejectedValueOnce(new Error('Network Error'))
       .mockResolvedValueOnce([mapping]);
     render(
@@ -52,7 +52,7 @@ describe('UserUrlMappings', () => {
   });
 
   it('removes successful bulk deletions and retries only failed mappings', async () => {
-    mockGetAllUserUrls.mockResolvedValue([
+    mockGetUserUrls.mockResolvedValue([
       { ...mapping, urlHash: 'deleted', shortUrl: 'https://sho.rt/deleted' },
       { ...mapping, urlHash: 'retry', shortUrl: 'https://sho.rt/retry' },
     ]);
@@ -97,7 +97,7 @@ describe('UserUrlMappings', () => {
   });
 
   it('renders expiration dates from expirationDate', async () => {
-    mockGetAllUserUrls.mockResolvedValue([mapping]);
+    mockGetUserUrls.mockResolvedValue([mapping]);
 
     render(
       <MemoryRouter>
@@ -109,7 +109,7 @@ describe('UserUrlMappings', () => {
   });
 
   it('shows click counts and an inline open-short-url action in the card header', async () => {
-    mockGetAllUserUrls.mockResolvedValue([{ ...mapping, clickCount: 12 }]);
+    mockGetUserUrls.mockResolvedValue([{ ...mapping, clickCount: 12 }]);
 
     render(
       <MemoryRouter>
@@ -125,7 +125,7 @@ describe('UserUrlMappings', () => {
   });
 
   it('backs up one client page after deleting the only item on the last page', async () => {
-    mockGetAllUserUrls.mockResolvedValue(
+    mockGetUserUrls.mockResolvedValue(
       Array.from({ length: 7 }, (_, index) => ({
         ...mapping,
         urlHash: `hash-${index}`,
@@ -153,7 +153,7 @@ describe('UserUrlMappings', () => {
   });
 
   it('shows the backend access-denied message when deletion is forbidden', async () => {
-    mockGetAllUserUrls.mockResolvedValue([mapping]);
+    mockGetUserUrls.mockResolvedValue([mapping]);
     mockDeleteUrl.mockRejectedValue({
       response: {
         status: 403,
@@ -180,7 +180,7 @@ describe('UserUrlMappings', () => {
   });
 
   it('opens a confirm modal before deleting a URL from the list', async () => {
-    mockGetAllUserUrls.mockResolvedValue([mapping]);
+    mockGetUserUrls.mockResolvedValue([mapping]);
 
     render(
       <MemoryRouter>
@@ -195,7 +195,7 @@ describe('UserUrlMappings', () => {
   });
 
   it('clears hidden selections after moving to a different page', async () => {
-    mockGetAllUserUrls.mockResolvedValue([
+    mockGetUserUrls.mockResolvedValue([
       ...Array.from({ length: 6 }, (_, index) => ({
         ...mapping,
         urlHash: `hash-${index}`,
@@ -222,4 +222,24 @@ describe('UserUrlMappings', () => {
     expect(screen.getByText('Select URLs')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
   });
+});
+
+it('keeps saved destinations private and excludes disabled links from actions and selection', async () => {
+  mockGetUserUrls.mockResolvedValue([
+    mapping,
+    { ...mapping, disabled: true, urlHash: 'blocked', shortUrl: 'https://sho.rt/blocked' },
+  ]);
+  const { container } = render(
+    <MemoryRouter>
+      <UserUrlMappingsPage />
+    </MemoryRouter>
+  );
+  expect(await screen.findByText('2 links')).toBeVisible();
+  expect(container.querySelector('img[src*="example.com"]')).toBeNull();
+  expect(screen.getByText('Disabled')).toBeVisible();
+  expect(screen.getAllByLabelText('Delete URL')).toHaveLength(1);
+  expect(container.querySelector('a[href="https://sho.rt/blocked"]')).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: 'Select' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Select all' }));
+  expect(screen.getByText('1 selected')).toBeVisible();
 });
