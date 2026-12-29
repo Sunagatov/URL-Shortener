@@ -18,17 +18,37 @@ import {
   UrlMetadataCard,
 } from '@/features/urls/ui/details/UrlDetailsContent';
 import { urlCopyMessages, urlDeleteMessages } from '@/features/urls/lib/urlMessages';
-import { useUrlAnalytics } from '@/features/analytics/model/useUrlAnalytics';
-import { DateRangeSelector } from '@/features/analytics/ui/DateRangeSelector';
-import { SummaryCards } from '@/features/analytics/ui/SummaryCards';
-import { TimeseriesChart } from '@/features/analytics/ui/TimeseriesChart';
-import { BreakdownGrid } from '@/features/analytics/ui/BreakdownPanel';
-import { AnalyticsLoadingSkeleton } from '@/features/analytics/ui/AnalyticsLoadingSkeleton';
-import { EventTypeFilter } from '@/features/analytics/ui/EventTypeFilter';
+import { useAnalytics } from '@/features/analytics/model/useAnalytics';
+import { AnalyticsControls, AnalyticsResults } from '@/features/analytics/ui/AnalyticsReport';
+
+function LinkAnalytics({ urlHash }: { urlHash: string }) {
+  const analytics = useAnalytics(urlHash);
+  return (
+    <div className="mt-8">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2
+          className="text-lg font-bold tracking-tight text-[color:var(--text-primary)]"
+          style={{ fontFamily: 'var(--font-display)' }}
+        >
+          Analytics
+        </h2>
+        <AnalyticsControls analytics={analytics} />
+      </div>
+      <p className="mb-4 text-[10px] text-[color:var(--text-muted)]">
+        Bot traffic excluded from analytics
+      </p>
+      <AnalyticsResults analytics={analytics} />
+    </div>
+  );
+}
 
 const UrlMappingDetailsPage: React.FC = () => {
   usePageTitle('URL Details');
   const { urlHash } = useParams<{ urlHash: string }>();
+  return <UrlMappingDetails key={urlHash} urlHash={urlHash} />;
+};
+
+function UrlMappingDetails({ urlHash }: { urlHash: string | undefined }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -41,9 +61,10 @@ const UrlMappingDetailsPage: React.FC = () => {
   const [editLoading, setEditLoading] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
   const { copiedValue, copyValue } = useClipboard();
-  const analytics = useUrlAnalytics(urlHash);
 
   useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
     const fetchUrlMapping = async () => {
       if (!urlHash) {
         const message = 'URL mapping id is missing.';
@@ -56,20 +77,23 @@ const UrlMappingDetailsPage: React.FC = () => {
 
       try {
         setIsLoading(true);
-        const response = await getUrlDetails(urlHash);
+        const response = await getUrlDetails(urlHash, signal);
+        if (signal.aborted) return;
         setUrlMapping(response);
         setErrorMessage(null);
       } catch (error: unknown) {
+        if (signal.aborted) return;
         const message = getApiErrorMessage(error, 'Failed to fetch URL mapping details.');
         setUrlMapping(null);
         setErrorMessage(message);
         toast.error(message);
       } finally {
-        setIsLoading(false);
+        if (!signal.aborted) setIsLoading(false);
       }
     };
 
     void fetchUrlMapping();
+    return () => controller.abort();
   }, [toast, urlHash]);
 
   const handleCopyUrl = async (url: string) => {
@@ -164,40 +188,7 @@ const UrlMappingDetailsPage: React.FC = () => {
         <UrlMetadataCard urlMapping={urlMapping} />
       </div>
 
-      <div className="mt-8">
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <h2
-            className="text-lg font-bold tracking-tight text-[color:var(--text-primary)]"
-            style={{ fontFamily: 'var(--font-display)' }}
-          >
-            Analytics
-          </h2>
-          <div className="flex items-center gap-2">
-            <EventTypeFilter value={analytics.eventType} onChange={analytics.setEventType} />
-            <DateRangeSelector
-              dateRange={analytics.dateRange}
-              onDateRangeChange={analytics.setDateRange}
-            />
-          </div>
-        </div>
-        <p className="mb-4 text-[10px] text-[color:var(--text-muted)]">
-          Bot traffic excluded from analytics
-        </p>
-
-        {analytics.loading ? (
-          <AnalyticsLoadingSkeleton />
-        ) : analytics.error ? (
-          <div className="rounded-2xl border border-[color:var(--danger)] bg-[var(--danger-bg)] p-6 text-center">
-            <p className="text-sm text-[color:var(--danger-text)]">{analytics.error}</p>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {analytics.summary && <SummaryCards summary={analytics.summary} />}
-            {analytics.timeseries && <TimeseriesChart timeseries={analytics.timeseries} />}
-            <BreakdownGrid breakdowns={analytics.breakdowns} />
-          </div>
-        )}
-      </div>
+      <LinkAnalytics urlHash={urlMapping.urlHash} />
 
       <ConfirmModal
         isOpen={showDeleteModal}
@@ -210,6 +201,6 @@ const UrlMappingDetailsPage: React.FC = () => {
       />
     </AccountPageLayout>
   );
-};
+}
 
 export default UrlMappingDetailsPage;

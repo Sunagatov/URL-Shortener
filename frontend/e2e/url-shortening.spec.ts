@@ -11,7 +11,7 @@ test.describe('URL Shortening Flow', () => {
     await expect(page.getByRole('heading', { name: /shorten.*url|url.*shortener/i })).toBeVisible({ timeout: 5000 });
   });
 
-  test('should shorten a URL successfully', async ({ page }) => {
+  test('creates a link, redirects and loads its link and account reports', async ({ page }) => {
     const longUrl = 'https://www.example.com/very/long/path/to/some/resource';
     
     // Find and fill URL input
@@ -31,5 +31,15 @@ test.describe('URL Shortening Flow', () => {
     const redirect = await page.request.get(shortUrl, { maxRedirects: 0 });
     expect(redirect.status()).toBe(302);
     expect(redirect.headers().location).toBe(longUrl);
+
+    const hash = new URL(shortUrl).pathname.split('/').pop();
+    await page.goto(`/account/url-mappings/${hash}`);
+    await expect(page.getByText('Total Visits', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'QR Scans', exact: true }).click();
+    await expect(page.getByText('Total QR Scans', { exact: true })).toBeVisible();
+
+    await page.goto('/account/analytics');
+    await expect(page.getByText('Top Performing Links', { exact: true })).toBeVisible();
+    await expect(page.getByText('Total Visits', { exact: true })).toBeVisible();
   });
 });

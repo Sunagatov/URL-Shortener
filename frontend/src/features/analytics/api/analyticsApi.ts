@@ -8,77 +8,39 @@ import type {
   AnalyticsParams,
 } from '@/features/analytics/types/analytics';
 
-function buildParams(params: AnalyticsParams) {
+const dimensions = ['referrers', 'locations', 'devices', 'browsers', 'operating-systems'];
+
+export async function loadAnalytics(
+  filters: AnalyticsParams,
+  signal: AbortSignal,
+  urlHash?: string
+) {
+  const params = {
+    ...filters,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    includeBots: false,
+  };
+  const get = async <T>(url: string) => (await httpClient.get<T>(url, { params, signal })).data;
+  const account = endpoints.analytics;
+  const link = endpoints.urls.analytics;
+
+  const [summary, timeseries, topLinks, ...breakdowns] = await Promise.all([
+    get<AnalyticsSummary>(urlHash ? link.summary(urlHash) : account.summary),
+    get<AnalyticsTimeseries>(urlHash ? link.timeseries(urlHash) : account.timeseries),
+    urlHash ? null : get<AnalyticsTopLinks>(account.topLinks),
+    ...dimensions.map(dimension =>
+      get<AnalyticsBreakdown>(
+        urlHash ? link.breakdown(urlHash, dimension) : account.breakdown(dimension)
+      )
+    ),
+  ]);
+
   return {
-    from: params.from,
-    to: params.to,
-    timezone: params.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
-    includeBots: params.includeBots ?? false,
-    limit: params.limit,
-    eventType: params.eventType,
+    summary,
+    timeseries,
+    topLinks,
+    breakdowns: Object.fromEntries(dimensions.map((key, i) => [key, breakdowns[i]])),
   };
 }
 
-export async function getUrlSummary(
-  hash: string,
-  params: AnalyticsParams = {}
-): Promise<AnalyticsSummary> {
-  const response = await httpClient.get(endpoints.urls.analytics.summary(hash), {
-    params: buildParams(params),
-  });
-  return response.data;
-}
-
-export async function getUrlTimeseries(
-  hash: string,
-  params: AnalyticsParams = {}
-): Promise<AnalyticsTimeseries> {
-  const response = await httpClient.get(endpoints.urls.analytics.timeseries(hash), {
-    params: buildParams(params),
-  });
-  return response.data;
-}
-
-export async function getUrlBreakdown(
-  hash: string,
-  dimension: string,
-  params: AnalyticsParams = {}
-): Promise<AnalyticsBreakdown> {
-  const response = await httpClient.get(endpoints.urls.analytics.breakdown(hash, dimension), {
-    params: buildParams(params),
-  });
-  return response.data;
-}
-
-export async function getAccountSummary(params: AnalyticsParams = {}): Promise<AnalyticsSummary> {
-  const response = await httpClient.get(endpoints.analytics.summary, {
-    params: buildParams(params),
-  });
-  return response.data;
-}
-
-export async function getAccountTimeseries(
-  params: AnalyticsParams = {}
-): Promise<AnalyticsTimeseries> {
-  const response = await httpClient.get(endpoints.analytics.timeseries, {
-    params: buildParams(params),
-  });
-  return response.data;
-}
-
-export async function getAccountTopLinks(params: AnalyticsParams = {}): Promise<AnalyticsTopLinks> {
-  const response = await httpClient.get(endpoints.analytics.topLinks, {
-    params: buildParams(params),
-  });
-  return response.data;
-}
-
-export async function getAccountBreakdown(
-  dimension: string,
-  params: AnalyticsParams = {}
-): Promise<AnalyticsBreakdown> {
-  const response = await httpClient.get(endpoints.analytics.breakdown(dimension), {
-    params: buildParams(params),
-  });
-  return response.data;
-}
+export type AnalyticsReport = Awaited<ReturnType<typeof loadAnalytics>>;

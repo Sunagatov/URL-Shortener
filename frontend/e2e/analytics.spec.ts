@@ -29,6 +29,7 @@ test('renders analytics data and refreshes the chart when the event filter chang
   await page.goto('/account/analytics');
   await expect(page.getByRole('heading', { name: 'Analytics', exact: true })).toBeVisible();
   await expect(page.locator('.recharts-area-area')).toHaveAttribute('d', /.+/);
+  await expect(page.getByText('Total Visits', { exact: true })).toBeVisible();
   const chart = page.locator('.recharts-surface');
   await chart.hover({ position: { x: 100, y: 100 } });
   await expect(page.locator('.recharts-tooltip-wrapper')).toBeVisible();
@@ -38,6 +39,9 @@ test('renders analytics data and refreshes the chart when the event filter chang
   );
   await page.getByRole('button', { name: 'QR Scans', exact: true }).click();
   await filteredRequest;
+  await expect(page.getByRole('button', { name: 'QR Scans', pressed: true })).toBeVisible();
+  await expect(page.getByText('Total QR Scans', { exact: true })).toBeVisible();
+  await expect(page.getByText('QR Scans Over Time')).toBeVisible();
   await expect(page.locator('.recharts-area-area')).toHaveAttribute('d', /.+/);
   await expect(page.getByText('Failed to load analytics')).toHaveCount(0);
   expect(runtimeErrors).toEqual([]);

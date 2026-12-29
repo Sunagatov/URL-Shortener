@@ -10,6 +10,7 @@ import {
 import type { AnalyticsTimeseries } from '@/features/analytics/types/analytics';
 
 interface TimeseriesChartProps {
+  metric: string;
   timeseries: AnalyticsTimeseries;
 }
 
@@ -20,7 +21,7 @@ function formatLabel(timestamp: string, bucket: string): string {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-export function TimeseriesChart({ timeseries }: TimeseriesChartProps) {
+export function TimeseriesChart({ timeseries, metric }: TimeseriesChartProps) {
   const data = timeseries.points.map(p => ({
     label: formatLabel(p.timestamp, timeseries.bucket),
     count: p.count,
@@ -29,7 +30,7 @@ export function TimeseriesChart({ timeseries }: TimeseriesChartProps) {
   if (data.length === 0) {
     return (
       <div className="flex h-48 items-center justify-center rounded-2xl border border-[color:var(--card-border)] bg-[var(--card-bg)]">
-        <p className="text-sm text-[color:var(--text-muted)]">No click data for this period</p>
+        <p className="text-sm text-[color:var(--text-muted)]">No data for this period</p>
       </div>
     );
   }
@@ -37,7 +38,7 @@ export function TimeseriesChart({ timeseries }: TimeseriesChartProps) {
   return (
     <div className="rounded-2xl border border-[color:var(--card-border)] bg-[var(--card-bg)] p-5">
       <p className="mb-4 text-[10px] font-semibold uppercase tracking-widest text-[color:var(--text-muted)]">
-        Clicks Over Time
+        {metric} Over Time
       </p>
       <ResponsiveContainer width="100%" height={220}>
         <AreaChart data={data}>

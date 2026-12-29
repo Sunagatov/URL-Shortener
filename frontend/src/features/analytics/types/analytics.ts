@@ -58,11 +58,10 @@ export interface AnalyticsTopLinks {
   items: TopLinkItem[];
 }
 
+export type EventType = 'LINK_CLICK' | 'QR_SCAN';
+
 export interface AnalyticsParams {
-  from?: string;
-  to?: string;
-  timezone?: string;
-  includeBots?: boolean;
-  limit?: number;
-  eventType?: string;
+  from: string;
+  to: string;
+  eventType?: EventType;
 }

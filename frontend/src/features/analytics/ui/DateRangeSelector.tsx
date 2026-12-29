@@ -1,4 +1,5 @@
 import { FaCalendarAlt } from 'react-icons/fa';
+import { lastDays } from '@/features/analytics/model/useAnalytics';
 
 interface DateRangeSelectorProps {
   dateRange: { from: string; to: string };
@@ -19,12 +20,6 @@ function getActiveDays(from: string, to: string): number {
 export function DateRangeSelector({ dateRange, onDateRangeChange }: DateRangeSelectorProps) {
   const activeDays = getActiveDays(dateRange.from, dateRange.to);
 
-  const handlePreset = (days: number) => {
-    const to = new Date();
-    const from = new Date(to.getTime() - days * 24 * 60 * 60 * 1000);
-    onDateRangeChange({ from: from.toISOString(), to: to.toISOString() });
-  };
-
   return (
     <div className="flex items-center gap-2">
       <FaCalendarAlt className="h-3 w-3 text-[color:var(--text-muted)]" />
@@ -33,7 +28,8 @@ export function DateRangeSelector({ dateRange, onDateRangeChange }: DateRangeSel
           <button
             key={label}
             type="button"
-            onClick={() => handlePreset(days)}
+            aria-pressed={activeDays === days}
+            onClick={() => onDateRangeChange(lastDays(days))}
             className={`rounded-lg px-2.5 py-1 text-xs font-medium transition-all ${
               activeDays === days
                 ? 'bg-[var(--badge-bg)] text-[color:var(--avatar-text)]'

@@ -91,8 +91,8 @@ export function getAllUserUrls(): Promise<UrlMapping[]> {
   return getUserUrlsUpTo(Infinity);
 }
 
-export async function getUrlDetails(hash: string): Promise<UrlMapping> {
-  const response = await httpClient.get(endpoints.urls.details(hash));
+export async function getUrlDetails(hash: string, signal?: AbortSignal): Promise<UrlMapping> {
+  const response = await httpClient.get(endpoints.urls.details(hash), { signal });
   return {
     ...response.data,
     shortUrl: normalizeShortUrl(response.data.shortUrl),

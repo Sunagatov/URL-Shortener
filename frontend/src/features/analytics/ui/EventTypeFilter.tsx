@@ -1,6 +1,8 @@
+import type { EventType } from '@/features/analytics/types/analytics';
+
 interface EventTypeFilterProps {
-  value: string | undefined;
-  onChange: (eventType: string | undefined) => void;
+  value: EventType | undefined;
+  onChange: (eventType: EventType | undefined) => void;
 }
 
 const OPTIONS = [
@@ -16,6 +18,7 @@ export function EventTypeFilter({ value, onChange }: EventTypeFilterProps) {
         <button
           key={opt.label}
           type="button"
+          aria-pressed={value === opt.value}
           onClick={() => onChange(opt.value)}
           className={`rounded-lg px-3 py-1.5 text-[11px] font-medium transition-all ${
             value === opt.value

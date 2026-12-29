@@ -20,9 +20,6 @@ vi.mock('@/features/account/routes/UserAccountPage', () => ({
 vi.mock('@/features/urls/routes/UserUrlMappingsPage', () => ({
   default: () => <div>URL Mappings Page</div>,
 }));
-vi.mock('@/features/urls/routes/UrlMappingDetailsPage', () => ({
-  default: () => <div>URL Mapping Details Page</div>,
-}));
 vi.mock('@/features/account/routes/SecurityPage', () => ({
   default: () => <div>Security Page</div>,
 }));

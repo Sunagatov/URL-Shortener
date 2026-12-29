@@ -9,16 +9,17 @@ import {
 import type { AnalyticsSummary } from '@/features/analytics/types/analytics';
 
 interface SummaryCardsProps {
+  metric: string;
   summary: AnalyticsSummary;
 }
 
-export function SummaryCards({ summary }: SummaryCardsProps) {
+export function SummaryCards({ summary, metric }: SummaryCardsProps) {
   const { metrics } = summary;
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <SummaryCard
-        label="Total Clicks"
+        label={`Total ${metric}`}
         value={metrics.totalClicks}
         icon={<FaMousePointer className="h-3.5 w-3.5 text-[color:var(--avatar-text)]" />}
       />
@@ -29,7 +30,7 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
       />
       <SummaryCard
         label="Unique Visitors"
-        value={metrics.estimatedUniqueVisitors ?? 0}
+        value={metrics.estimatedUniqueVisitors}
         icon={<FaUsers className="h-3.5 w-3.5 text-violet-400" />}
         subtitle="≈ estimated"
       />
@@ -50,7 +51,7 @@ function SummaryCard({
   subtitle,
 }: {
   label: string;
-  value: number;
+  value: number | null;
   icon: React.ReactNode;
   subtitle?: string;
 }) {
@@ -68,7 +69,7 @@ function SummaryCard({
         className="text-2xl font-bold text-[color:var(--text-primary)]"
         style={{ fontFamily: 'var(--font-display)' }}
       >
-        {value.toLocaleString()}
+        {value?.toLocaleString() ?? '—'}
       </p>
       {subtitle && <p className="mt-0.5 text-[10px] text-[color:var(--text-muted)]">{subtitle}</p>}
     </div>

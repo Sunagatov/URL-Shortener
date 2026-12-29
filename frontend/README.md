@@ -94,7 +94,8 @@ src/
 ├── app/                    # App bootstrap, router, route map, cross-page layout
 ├── features/
 │   ├── account/            # Account pages, profile API, security flow
-│   ├── auth/               # Auth provider, guards, sign-in/sign-up flows
+│   ├── analytics/          # Account and per-link reports, filters, charts
+│   ├── auth/               # Sign-in, sign-up, verification and password recovery
 │   └── urls/               # URL creation, listing, details, deletion
 ├── shared/
 │   ├── auth/               # Shared auth session, provider, hook, and persistence primitives
@@ -112,6 +113,7 @@ e2e/                        # Playwright tests
 - Keep route pages, feature-specific API calls, local models, and feature-only helpers inside the owning feature.
 - Move code into `shared/` only when it is genuinely reused and not tied to a single feature domain.
 - Keep session persistence, auth token storage, and HTTP refresh mechanics in `shared/`, because multiple features and shared infrastructure depend on them.
+- Load per-link analytics after the link details request succeeds. Cancel outstanding panels when filters or the selected link change.
 - Feature folders must not import each other directly. Cross-feature behavior should go through `shared/` or `app/`.
 - Keep `app/` thin. It should compose providers, layout, and routes, not own business logic.
 - Route pages are lazy-loaded through the app router so account and auth screens are split out of the landing-page entry chunk.

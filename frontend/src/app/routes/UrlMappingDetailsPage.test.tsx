@@ -1,7 +1,12 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { loadAnalytics } from '@/features/analytics/api/analyticsApi';
 import * as urlsApi from '@/features/urls/api/urlsApi';
 import UrlMappingDetailsPage from '@/app/routes/UrlMappingDetailsPage';
+
+vi.mock('@/features/analytics/api/analyticsApi', () => ({
+  loadAnalytics: vi.fn().mockRejectedValue(new Error('Report unavailable')),
+}));
 
 vi.mock('@/features/urls/api/urlsApi', () => ({
   getUrlDetails: vi.fn(),
@@ -39,6 +44,12 @@ describe('UrlMappingDetails', () => {
     );
 
     expect(await screen.findByText(/February 1, 2024/i)).toBeInTheDocument();
+    expect(await screen.findByText('Failed to load analytics')).toBeInTheDocument();
+    expect(loadAnalytics).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(AbortSignal),
+      'abc123'
+    );
   });
 
   it('shows not found state when the route parameter is missing', async () => {
@@ -51,6 +62,7 @@ describe('UrlMappingDetails', () => {
     );
 
     expect(await screen.findByText(/url not found/i)).toBeInTheDocument();
+    expect(loadAnalytics).not.toHaveBeenCalled();
     expect(screen.getByText(/url mapping id is missing/i)).toBeInTheDocument();
     expect(mockGetUrlDetails).not.toHaveBeenCalled();
   });
@@ -74,6 +86,7 @@ describe('UrlMappingDetails', () => {
     );
 
     expect(await screen.findByText(/url not found/i)).toBeInTheDocument();
+    expect(loadAnalytics).not.toHaveBeenCalled();
     expect(screen.getByText('You are not allowed to access this URL mapping')).toBeInTheDocument();
   });
 });
