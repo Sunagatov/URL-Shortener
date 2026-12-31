@@ -63,12 +63,13 @@ export const sanitizeTelemetry: BeforeSendHook = item => {
 
 type RequestReporter = (status: number, duration: number, journey: string) => void;
 
-function requestJourney(input: string): string {
+function requestJourney(input: string, collector: URL): string | null {
   try {
-    const pathname = new URL(input, window.location.href).pathname;
+    const { origin, pathname } = new URL(input, window.location.href);
+    if (origin === collector.origin && pathname === collector.pathname) return null;
     if (/^\/(?:api\/)?v1\/(?:auth|users)(?:\/|$)/.test(pathname)) return 'http.auth';
+    if (/^\/api\/v1\/(?:urls\/[^/]+\/)?analytics(?:\/|$)/.test(pathname)) return 'http.analytics';
     if (/^\/api\/v1\/urls(?:\/|$)/.test(pathname)) return 'http.links';
-    if (/^\/api\/v1\/analytics(?:\/|$)/.test(pathname)) return 'http.analytics';
   } catch {
     // Unparseable URLs do not enter telemetry.
   }
@@ -80,13 +81,14 @@ export function observeRequests(report: RequestReporter, collector: string): () 
   const originalFetch = window.fetch;
   const originalSend = XMLHttpRequest.prototype.send;
   const originalOpen = XMLHttpRequest.prototype.open;
-  const xhrJourneys = new WeakMap<XMLHttpRequest, string>();
+  const endpoint = new URL(collector, window.location.href);
+  const xhrJourneys = new WeakMap<XMLHttpRequest, string | null>();
   const observedOpen: typeof originalOpen = function (
     this: XMLHttpRequest,
     ...args: [method: string, url: string | URL, async?: boolean, username?: string | null, password?: string | null]
   ) {
     Reflect.apply(originalOpen, this, args);
-    xhrJourneys.set(this, requestJourney(String(args[1])));
+    xhrJourneys.set(this, requestJourney(String(args[1]), endpoint));
   };
   const emit = (status: number, start: number, journey: string) => {
     if (status === 0 || status >= 400 || performance.now() - start >= 2000) {
@@ -99,18 +101,21 @@ export function observeRequests(report: RequestReporter, collector: string): () 
   };
   const observedFetch: typeof fetch = async (input, init) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (url === collector) return originalFetch.call(window, input, init);
+    const journey = requestJourney(url, endpoint);
+    if (journey === null) return originalFetch.call(window, input, init);
     const start = performance.now();
     try {
       const response = await originalFetch.call(window, input, init);
-      if (!["opaque", "opaqueredirect"].includes(response.type)) emit(response.status, start, requestJourney(url));
+      if (!["opaque", "opaqueredirect"].includes(response.type)) emit(response.status, start, journey);
       return response;
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) emit(0, start, requestJourney(url));
+      if (!(error instanceof DOMException && error.name === 'AbortError')) emit(0, start, journey);
       throw error;
     }
   };
   const observedSend: typeof originalSend = function (this: XMLHttpRequest, body) {
+    const journey = xhrJourneys.get(this);
+    if (journey === null) return originalSend.call(this, body);
     const start = performance.now();
     let aborted = false;
     const onAbort = () => {
@@ -118,7 +123,7 @@ export function observeRequests(report: RequestReporter, collector: string): () 
     };
     const onEnd = () => {
       this.removeEventListener('abort', onAbort);
-      if (!aborted) emit(this.status, start, xhrJourneys.get(this) ?? 'http.other');
+      if (!aborted) emit(this.status, start, journey ?? 'http.other');
     };
     this.addEventListener('abort', onAbort, { once: true });
     this.addEventListener('loadend', onEnd, { once: true });

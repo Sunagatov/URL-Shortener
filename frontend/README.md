@@ -173,6 +173,12 @@ Use the backend origin without an `/api/v1` suffix. The client adds the API path
   for the flows that require a challenge.
 
 Vite exposes these values in the browser bundle. Keep all secrets on the server.
+
+When browser telemetry is enabled, failed requests and responses taking at
+least two seconds are grouped by journey. Account and individual link reports
+both use `http.analytics`. Link management uses `http.links`. Measurements omit
+request URLs and aliases. The observer skips the collector itself for Fetch
+and XMLHttpRequest, including requests with query parameters.
 Restart Vite after local changes. For Docker builds, pass the values as build
 arguments and rebuild the image.
 

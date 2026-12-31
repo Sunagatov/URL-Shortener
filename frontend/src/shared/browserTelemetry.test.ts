@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { endpoints } from './api/endpoints';
 import { observeRequests, sanitizeTelemetry } from './browserTelemetry';
 import type { TransportItem } from '@grafana/faro-web-sdk';
 
@@ -89,6 +90,40 @@ describe('request observation', () => {
     fetch.mockRejectedValue(new DOMException('cancelled', 'AbortError'));
     await expect(window.fetch('/api')).rejects.toMatchObject({ name: 'AbortError' });
     expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it('groups account and individual link reports together without leaking aliases', async () => {
+    vi.spyOn(window, 'fetch').mockResolvedValue({ status: 503 } as Response);
+    const report = vi.fn();
+    cleanup = observeRequests(report, 'https://monitor/collect');
+    await window.fetch(endpoints.analytics.summary);
+    await window.fetch(endpoints.urls.analytics.summary('private'));
+    await window.fetch(endpoints.urls.details('analytics'));
+    expect(report.mock.calls.map(([, , journey]) => journey)).toEqual([
+      'http.analytics',
+      'http.analytics',
+      'http.links',
+    ]);
+    expect(JSON.stringify(report.mock.calls)).not.toContain('private');
+  });
+
+  it('excludes collector failures from XHR and fetch even with transport parameters', async () => {
+    const report = vi.fn();
+    vi.spyOn(window, 'fetch').mockResolvedValue({ status: 503 } as Response);
+    vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(function (this: XMLHttpRequest) {
+      this.dispatchEvent(new Event('loadend'));
+    });
+    cleanup = observeRequests(report, 'https://monitor/collect');
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', 'https://monitor/collect');
+    xhr.send();
+    await window.fetch('https://monitor/collect?batch=1');
+    expect(report).not.toHaveBeenCalled();
+
+    xhr.open('GET', endpoints.urls.analytics.timeseries('private'));
+    xhr.send();
+    await window.fetch('https://other.example/collect');
+    expect(report.mock.calls.map(([, , journey]) => journey)).toEqual(['http.analytics', 'http.other']);
   });
 
   it('observes repeated XHR requests once each without recording their contents', () => {
