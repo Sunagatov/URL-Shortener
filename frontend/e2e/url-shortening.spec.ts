@@ -1,6 +1,24 @@
 import { test, expect, type Page } from '@playwright/test';
 import { signUpUser } from './helpers';
 
+test('the public form works while the font stylesheet is pending', async ({ page }) => {
+  const fonts = 'https://fonts.googleapis.com/**';
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route(fonts, async route => {
+    await pending;
+    await route.abort();
+  });
+  try {
+    await Promise.all([page.waitForRequest(fonts), page.goto('/', { waitUntil: 'commit' })]);
+    const input = page.getByRole('textbox').first();
+    await input.fill('https://example.com/');
+    await expect(input).toHaveValue('https://example.com/');
+  } finally {
+    release();
+  }
+});
+
 test.describe('URL Shortening Flow', () => {
   test.beforeEach(async ({ page }) => {
     await signUpUser(page);
