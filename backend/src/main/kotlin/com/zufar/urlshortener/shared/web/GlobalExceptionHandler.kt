@@ -3,6 +3,7 @@ import com.zufar.urlshortener.shared.exception.ApplicationException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.security.access.AccessDeniedException
@@ -10,12 +11,15 @@ import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.security.core.AuthenticationException
 import org.springframework.validation.FieldError
 import org.springframework.web.ErrorResponse as MvcErrorResponse
+import org.springframework.web.HttpMediaTypeNotAcceptableException
+import org.springframework.web.accept.HeaderContentNegotiationStrategy
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ControllerAdvice
 import org.springframework.web.bind.annotation.ExceptionHandler
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.context.request.RequestContextHolder
 import org.springframework.web.context.request.ServletRequestAttributes
+import org.springframework.web.context.request.ServletWebRequest
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 
 private const val INVALID_INPUT_CODE = "INVALID_INPUT"
@@ -100,7 +104,7 @@ class GlobalExceptionHandler {
         val status = mvcError?.statusCode
         if (mvcError != null && status is HttpStatus && status.is4xxClientError) {
             val response = ResponseEntity.status(status).headers(mvcError.headers)
-            if (status == HttpStatus.NOT_ACCEPTABLE) return response.build()
+            if (status == HttpStatus.NOT_ACCEPTABLE || !acceptsJson()) return response.build()
             val request = currentRequestAttributes()?.request
             return response.body(ErrorResponse.of(request, status, status.reasonPhrase))
         }
@@ -139,17 +143,34 @@ class GlobalExceptionHandler {
             detail.contains("required creator property", ignoreCase = true)
     }
 
+    // A second negotiation failure in an exception handler can turn a missing link into a 500.
+    private fun acceptsJson(): Boolean {
+        val request = currentRequestAttributes()?.request ?: return true
+        return try {
+            acceptHeader.resolveMediaTypes(ServletWebRequest(request)).any { type ->
+                type.qualityValue > 0 && (type.isCompatibleWith(MediaType.APPLICATION_JSON) ||
+                    type.isCompatibleWith(jsonSuffix))
+            }
+        } catch (_: HttpMediaTypeNotAcceptableException) {
+            false
+        }
+    }
+
     private fun errorResponse(
         status: HttpStatus,
         message: String,
         code: String,
         retryAfterSeconds: Long? = null
-    ): ResponseEntity<ErrorResponse> =
-        ResponseEntity.status(status)
+    ): ResponseEntity<ErrorResponse> {
+        val response = ResponseEntity.status(status)
             .headers { headers ->
                 if (retryAfterSeconds != null) headers.set(HttpHeaders.RETRY_AFTER, retryAfterSeconds.toString())
             }
-            .body(ErrorResponse.of(currentRequestAttributes()?.request, status, message, code, retryAfterSeconds))
+        if (!acceptsJson()) return response.build()
+        return response.body(ErrorResponse.of(currentRequestAttributes()?.request, status, message, code, retryAfterSeconds))
+    }
 }
 
+private val acceptHeader = HeaderContentNegotiationStrategy()
+private val jsonSuffix = MediaType("application", "*+json")
 private val logger = org.slf4j.LoggerFactory.getLogger(GlobalExceptionHandler::class.java)

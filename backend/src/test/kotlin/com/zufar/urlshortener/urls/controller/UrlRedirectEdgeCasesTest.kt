@@ -1,6 +1,8 @@
 package com.zufar.urlshortener.urls.controller
 
+import com.zufar.urlshortener.shared.exception.ApplicationException
 import com.zufar.urlshortener.shared.http.ClientIpResolver
+import com.zufar.urlshortener.shared.web.GlobalExceptionHandler
 import com.zufar.urlshortener.urls.entity.UrlMapping
 import com.zufar.urlshortener.urls.service.UrlManagementService
 import com.zufar.urlshortener.urls.service.UrlVisitEventType
@@ -16,6 +18,12 @@ import org.mockito.kotlin.argumentCaptor
 import org.mockito.kotlin.never
 import org.mockito.kotlin.verify
 import org.mockito.kotlin.whenever
+import org.springframework.http.MediaType
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -38,6 +46,25 @@ class UrlRedirectEdgeCasesTest {
         maxRedirectCacheSeconds = maxCacheSeconds,
         clock = clock
     )
+
+    @Test
+    fun `missing redirect preserves 404 for image requests and the JSON contract for browsers`() {
+        whenever(urlManagementService.getActiveUrlMapping("missing"))
+            .thenThrow(ApplicationException.notFound("URL_NOT_FOUND", "URL mapping not found"))
+        val mvc = MockMvcBuilders.standaloneSetup(controller())
+            .setControllerAdvice(GlobalExceptionHandler())
+            .build()
+
+        mvc.perform(get("/missing").accept(MediaType.IMAGE_PNG))
+            .andExpect(status().isNotFound)
+            .andExpect(content().string(""))
+        mvc.perform(get("/missing").header("Accept", "application/json;q=0, image/png"))
+            .andExpect(status().isNotFound)
+            .andExpect(content().string(""))
+        mvc.perform(get("/missing").accept(MediaType.TEXT_HTML, MediaType.ALL))
+            .andExpect(status().isNotFound)
+            .andExpect(jsonPath("$.code").value("URL_NOT_FOUND"))
+    }
 
     @Test
     fun `redirect tracks QR scan when qr parameter is present`() {

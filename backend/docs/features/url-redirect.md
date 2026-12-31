@@ -36,6 +36,8 @@ Referrer-Policy: no-referrer
 ### Lookup and response rules
 
 1. Resolve the alias against MongoDB. Missing, expired and disabled links return 404.
+   Errors keep their status and headers even when the caller accepts only
+   non-JSON content, such as an image request. In that case the body is empty.
 2. Validate the destination again. A temporary DNS lookup failure returns 503
    with a retry delay. A prohibited destination returns 404. Disabling it requires
    that the same mapping still points to the inspected URL.

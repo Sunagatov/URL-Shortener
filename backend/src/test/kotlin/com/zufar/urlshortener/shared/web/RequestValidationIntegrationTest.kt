@@ -8,6 +8,7 @@ import org.springframework.http.MediaType
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -18,6 +19,14 @@ class RequestValidationIntegrationTest {
 
     @Autowired
     private lateinit var mockMvc: MockMvc
+
+    @Test
+    fun `wrong method preserves Allow even if the client cannot accept JSON`() {
+        mockMvc.perform(get("/api/v1/auth/signin").accept(MediaType.TEXT_PLAIN))
+            .andExpect(status().isMethodNotAllowed)
+            .andExpect(header().string("Allow", "POST"))
+            .andExpect(content().string(""))
+    }
 
     @Test
     fun `wrong method preserves the allowed methods and API error format`() {
