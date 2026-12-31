@@ -15,6 +15,9 @@ import org.springframework.context.annotation.AnnotationConfigApplicationContext
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.env.MapPropertySource
 import org.springframework.data.mongodb.core.MongoTemplate
+import org.springframework.data.mongodb.core.query.Criteria
+import org.springframework.data.mongodb.core.query.Query
+import org.springframework.data.mongodb.core.query.Update
 import org.springframework.data.mongodb.repository.support.MongoRepositoryFactory
 import org.springframework.data.repository.core.support.RepositoryComposition.RepositoryFragments
 import org.springframework.mail.SimpleMailMessage
@@ -140,6 +143,37 @@ class ExpirationReminderIntegrationTest {
         assertEquals(0, pending.expirationReminderAttempts)
         scheduler(accountLimit = 1).sendDueReminders()
         verifyNoMoreInteractions(sender)
+    }
+
+    @Test
+    fun `a link disabled after claim cannot start delivery`() {
+        mongo.insert(mapping())
+        policy = mock()
+        whenever(policy.recipient(owner.id)).thenAnswer {
+            mongo.updateFirst(Query(Criteria.where("_id").`is`("test-link")),
+                Update().set("disabled", true), UrlMapping::class.java)
+            owner
+        }
+
+        scheduler().sendDueReminders()
+
+        verifyNoInteractions(sender)
+        assertEquals(0, mongo.findById("test-link", UrlMapping::class.java)!!.expirationReminderAttempts)
+    }
+
+    @Test
+    fun `an expired link awaiting TTL cleanup cannot start delivery`() {
+        mongo.insert(mapping().copy(expirationDate = now.plusSeconds(1)))
+        policy = mock()
+        whenever(policy.recipient(owner.id)).thenAnswer {
+            clock.current = now.plusSeconds(1)
+            owner
+        }
+
+        scheduler().sendDueReminders()
+
+        verifyNoInteractions(sender)
+        assertEquals(0, mongo.findById("test-link", UrlMapping::class.java)!!.expirationReminderAttempts)
     }
 
     @Test

@@ -85,9 +85,7 @@ class ExpirationReminderScheduler(
                     mongo.updateFirst(ownedLease, releaseLease()
                         .set("expirationReminderNextAttemptAt", now.plusSeconds(3600)), UrlMapping::class.java)
                 } else {
-                    // Reserve the attempt before SMTP. A lease prevents concurrent workers sending together.
-                    if (mongo.updateFirst(ownedLease, Update().inc("expirationReminderAttempts", 1),
-                            UrlMapping::class.java).modifiedCount != 1L) return@repeat
+                    if (!reserveDeliveryAttempt(ownedLease)) return@repeat
                     val sender = requireNotNull(mail.getIfAvailable()) { "Mail is not configured" }
                     sender.send(SimpleMailMessage().apply {
                         from = this@ExpirationReminderScheduler.from
@@ -98,12 +96,12 @@ class ExpirationReminderScheduler(
                     })
                     mongo.updateFirst(ownedLease, releaseLease().set("expirationReminderSentAt", clock.instant()),
                         UrlMapping::class.java)
-                    log.info("expiration_reminder_sent urlHash={}", mapping.urlHash)
+                    log.info("expiration_reminder_sent")
                     delivered.increment()
                 }
             } catch (ex: Exception) {
                 // Never log addresses, destinations, SMTP exception text or configuration.
-                log.warn("expiration_reminder_failed urlHash={} errorType={}", mapping.urlHash, ex.javaClass.simpleName)
+                log.warn("expiration_reminder_failed errorType={}", ex.javaClass.simpleName)
                 failed.increment()
                 try {
                     mongo.updateFirst(ownedLease, releaseLease()
@@ -112,6 +110,20 @@ class ExpirationReminderScheduler(
             }
         }
         return true
+    }
+
+    // Owner and quota lookups can outlive the claim or the link. TTL cleanup is asynchronous.
+    private fun reserveDeliveryAttempt(ownedLease: Query): Boolean {
+        val now = clock.instant()
+        val eligible = Query.of(ownedLease).addCriteria(
+            Criteria.where("expirationReminderLeaseUntil").gt(now)
+                .and("expirationReminderEnabled").`is`(true)
+                .and("expirationReminderSentAt").`is`(null)
+                .and("disabled").ne(true)
+                .and("expirationDate").gt(now)
+        )
+        return mongo.updateFirst(eligible, Update().inc("expirationReminderAttempts", 1),
+            UrlMapping::class.java).modifiedCount == 1L
     }
 
     private fun releaseLease() = Update().unset("expirationReminderLease").unset("expirationReminderLeaseUntil")

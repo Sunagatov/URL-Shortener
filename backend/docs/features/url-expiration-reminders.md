@@ -13,7 +13,11 @@ link before processing starts to cancel a pending reminder; an email already
 being delivered cannot be recalled. Destination URLs are not included in mail.
 
 When enabled, Spring schedules bounded polling. MongoDB find-and-modify claims a
-mapping with a five-minute lease before delivery. Separate rolling account and
+mapping with a five-minute lease before delivery. After owner and quota checks,
+the attempt reservation atomically checks that the worker still owns a valid
+lease and that the link is active, opted in, unexpired and unsent. An expired
+link can remain in MongoDB until the TTL monitor removes it. Neither a missing
+nor a stale claim authorizes delivery. Separate rolling account and
 global mail allowances survive process restarts; suppressed jobs are deferred.
 Provider failures retry after a delay, with at most three persisted SMTP attempts.
 Success is recorded only after the mail sender returns. An ambiguous SMTP
