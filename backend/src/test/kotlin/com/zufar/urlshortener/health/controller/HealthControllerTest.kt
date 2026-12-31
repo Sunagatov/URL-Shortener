@@ -26,6 +26,15 @@ class HealthControllerTest {
     private val controller = HealthController(mongo, metrics)
 
     @Test
+    fun `readiness exposes a zero baseline so monitoring sees the first failure`() {
+        val reasons = metrics.find("readiness.database.failures").counters()
+            .associate { it.id.getTag("reason") to it.count() }
+        assertEquals(setOf("unhealthy_response", "dns", "authentication", "timeout", "connection", "unexpected"), reasons.keys)
+        assertTrue(reasons.values.all { it == 0.0 })
+        verifyNoInteractions(mongo)
+    }
+
+    @Test
     fun `readiness fails without a successful database ping`() {
         val response = controller.readiness()
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, response.statusCode)

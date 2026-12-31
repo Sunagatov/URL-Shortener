@@ -298,9 +298,10 @@ If runtime log-level control is enabled in another environment via the Actuator 
 
 Database readiness keeps the public UP/DOWN response and bounded ping unchanged.
 Micrometer records check duration and a fixed failure category (DNS, timeout,
-connection, authentication, unhealthy response or unexpected). Logs record category
-changes without provider messages, addresses or credentials. Liveness remains
-independent of MongoDB.
+connection, authentication, unhealthy response or unexpected). Each failure
+counter starts at zero so monitoring can see the first increment after a scrape.
+Logs record category changes without provider messages, addresses or credentials.
+Liveness remains independent of MongoDB.
 
 ## Link management consistency
 

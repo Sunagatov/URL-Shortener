@@ -21,11 +21,21 @@ import org.springframework.web.bind.annotation.RestController
 
 private const val HEALTHY_STATUS = "UP"
 
+private enum class DatabaseFailure {
+    UNHEALTHY_RESPONSE, DNS, AUTHENTICATION, TIMEOUT, CONNECTION, UNEXPECTED;
+
+    val reason = name.lowercase()
+}
+
 @RestController
 @RequestMapping(ApplicationRoutes.HEALTH_BASE_PATH)
 class HealthController(private val mongo: MongoTemplate, private val metrics: MeterRegistry) {
     private val log = LoggerFactory.getLogger(javaClass)
     private val previousOutcome = AtomicReference("success")
+    // Export zero before the first failure so Prometheus can see the first increment.
+    private val failures = DatabaseFailure.entries.associateWith {
+        metrics.counter("readiness.database.failures", "reason", it.reason)
+    }
 
     @GetMapping
     fun health(): ResponseEntity<HealthStatusResponse> =
@@ -40,10 +50,11 @@ class HealthController(private val mongo: MongoTemplate, private val metrics: Me
             }
         }
         val healthy = (result.getOrNull()?.get("ok") as? Number)?.toInt() == 1
-        val outcome = if (healthy) "success" else failureCategory(result.exceptionOrNull())
+        val failure = if (healthy) null else failureCategory(result.exceptionOrNull())
+        val outcome = failure?.reason ?: "success"
         val duration = System.nanoTime() - started
         metrics.timer("readiness.database.check", "outcome", outcome).record(duration, TimeUnit.NANOSECONDS)
-        if (!healthy) metrics.counter("readiness.database.failures", "reason", outcome).increment()
+        if (failure != null) failures.getValue(failure).increment()
         // Log category changes rather than repeating identical outage records each poll.
         // Exception messages/stack traces can contain database hosts and credentials.
         if (previousOutcome.getAndSet(outcome) != outcome) {
@@ -55,15 +66,15 @@ class HealthController(private val mongo: MongoTemplate, private val metrics: Me
         )
     }
 
-    private fun failureCategory(error: Throwable?): String {
-        if (error == null) return "unhealthy_response"
+    private fun failureCategory(error: Throwable?): DatabaseFailure {
+        if (error == null) return DatabaseFailure.UNHEALTHY_RESPONSE
         val causes = generateSequence(error) { it.cause }.take(16).toList()
         return when {
-            causes.any { it is UnknownHostException } -> "dns"
-            causes.any { it is MongoSecurityException } -> "authentication"
-            causes.any { it is MongoTimeoutException || it is SocketTimeoutException } -> "timeout"
-            causes.any { it is MongoSocketException || it is java.net.ConnectException } -> "connection"
-            else -> "unexpected"
+            causes.any { it is UnknownHostException } -> DatabaseFailure.DNS
+            causes.any { it is MongoSecurityException } -> DatabaseFailure.AUTHENTICATION
+            causes.any { it is MongoTimeoutException || it is SocketTimeoutException } -> DatabaseFailure.TIMEOUT
+            causes.any { it is MongoSocketException || it is java.net.ConnectException } -> DatabaseFailure.CONNECTION
+            else -> DatabaseFailure.UNEXPECTED
         }
     }
 }
